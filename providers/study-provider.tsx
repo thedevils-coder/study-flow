@@ -1,7 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
+import { isGoalNewlyCompleted, isTaskNewlyCompleted } from '@/lib/ads-policy';
 import { addDays, startOfWeek } from '@/lib/dates';
 import { summarizeProgress, type ProgressSummary } from '@/lib/progress';
+import { FOCUS_ACTIVITY_LOOKBACK_DAYS } from '@/lib/streak';
 import { achievementService } from '@/services/achievements';
 import { aiService } from '@/services/ai';
 import { focusService } from '@/services/focus';
@@ -77,7 +79,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     const weekStart = startOfWeek(new Date());
     const previousStart = addDays(weekStart, -7);
-    const lookback = addDays(weekStart, -370);
+    const lookback = addDays(weekStart, -FOCUS_ACTIVITY_LOOKBACK_DAYS);
 
     try {
       const [taskRows, goalRows, recent, previous, allFocus, settingsRow, activity] = await Promise.all([
@@ -126,7 +128,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         .then((saved) => {
           if (saved) {
             setSessions((current) => [saved, ...current]);
-            maybeShowInterstitial();
+            maybeShowInterstitial(`focus-complete:${saved.id}`);
           }
         });
     });
@@ -170,10 +172,12 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         if (userSettings?.notificationsEnabled && userSettings.taskReminders) {
           await notificationService.scheduleTaskReminder(saved.id, saved.title, scheduledAt);
         }
+        maybeShowInterstitial(`task-create:${saved.id}`);
         return saved;
       },
 
       async updateTask(id, patch) {
+        const previous = tasks.find((task) => task.id === id);
         const saved = await taskService.update({
           id,
           title: patch.title,
@@ -181,6 +185,9 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
           completed: patch.completed,
         });
         setTasks((current) => current.map((task) => (task.id === id ? saved : task)));
+        if (isTaskNewlyCompleted(previous?.completed, saved.completed)) {
+          maybeShowInterstitial(`task-complete:${saved.id}`);
+        }
       },
 
       async deleteTask(id) {
@@ -199,9 +206,11 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
           dueAt: dueAt?.toISOString() ?? null,
         });
         setGoals((current) => [saved, ...current]);
+        maybeShowInterstitial(`goal-create:${saved.id}`);
       },
 
       async updateGoal(id, patch) {
+        const previous = goals.find((goal) => goal.id === id);
         const saved = await goalService.update({
           id,
           title: patch.title,
@@ -211,6 +220,9 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
           dueAt: patch.dueAt === undefined ? undefined : patch.dueAt?.toISOString() ?? null,
         });
         setGoals((current) => current.map((goal) => (goal.id === id ? saved : goal)));
+        if (isGoalNewlyCompleted(previous, saved)) {
+          maybeShowInterstitial(`goal-complete:${saved.id}`);
+        }
       },
 
       async deleteGoal(id) {
@@ -246,7 +258,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         await refresh();
       },
     }),
-    [tasks, goals, sessions, previousWeekSessions, achievements, aiActivity, userSettings, progress, loading, error, refresh, session],
+    [tasks, goals, sessions, previousWeekSessions, achievements, aiActivity, userSettings, progress, loading, error, refresh, session, maybeShowInterstitial],
   );
 
   return <StudyContext.Provider value={value}>{children}</StudyContext.Provider>;

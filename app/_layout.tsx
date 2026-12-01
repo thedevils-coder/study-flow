@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppProviders } from '@/providers/app-providers';
 import { useTheme } from '@/providers/theme-provider';
@@ -21,8 +22,10 @@ function RootNavigator() {
 
 export default function Layout() {
   return (
-    <AppProviders>
-      <RootNavigator />
-    </AppProviders>
+    <SafeAreaProvider>
+      <AppProviders>
+        <RootNavigator />
+      </AppProviders>
+    </SafeAreaProvider>
   );
 }

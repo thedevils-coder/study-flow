@@ -1,98 +1,29 @@
 import React from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { parseLeoMarkdown, splitInlineMarkdown } from '@/lib/leo-markdown';
 import { useTheme } from '@/providers/theme-provider';
 
-type Block =
-  | { type: 'h'; level: number; text: string }
-  | { type: 'p'; text: string }
-  | { type: 'li'; ordered: boolean; index: number; text: string }
-  | { type: 'code'; text: string }
-  | { type: 'table'; headers: string[]; rows: string[][] };
-
-function parseBlocks(markdown: string): Block[] {
-  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
-  const blocks: Block[] = [];
-  let code: string[] | null = null;
-  let table: string[][] | null = null;
-
-  const flushTable = () => {
-    if (!table || table.length < 2) {
-      table = null;
-      return;
-    }
-    const headers = table[0] ?? [];
-    const rows = table.slice(2);
-    blocks.push({ type: 'table', headers, rows });
-    table = null;
-  };
-
-  for (const raw of lines) {
-    if (code) {
-      if (raw.trim().startsWith('```')) {
-        blocks.push({ type: 'code', text: code.join('\n') });
-        code = null;
-      } else code.push(raw);
-      continue;
-    }
-    if (raw.trim().startsWith('```')) {
-      flushTable();
-      code = [];
-      continue;
-    }
-    if (raw.trim().startsWith('|')) {
-      const cells = raw
-        .split('|')
-        .slice(1, -1)
-        .map((cell) => cell.trim());
-      if (!table) table = [];
-      table.push(cells);
-      continue;
-    }
-    flushTable();
-    const heading = raw.match(/^(#{1,3})\s+(.*)$/);
-    if (heading) {
-      blocks.push({ type: 'h', level: heading[1].length, text: heading[2] ?? '' });
-      continue;
-    }
-    const bullet = raw.match(/^\s*[-*]\s+(.*)$/);
-    if (bullet) {
-      blocks.push({ type: 'li', ordered: false, index: 0, text: bullet[1] ?? '' });
-      continue;
-    }
-    const numbered = raw.match(/^\s*(\d+)\.\s+(.*)$/);
-    if (numbered) {
-      blocks.push({ type: 'li', ordered: true, index: Number(numbered[1]), text: numbered[2] ?? '' });
-      continue;
-    }
-    if (!raw.trim()) continue;
-    blocks.push({ type: 'p', text: raw });
-  }
-  if (code) blocks.push({ type: 'code', text: code.join('\n') });
-  flushTable();
-  return blocks;
-}
-
 function Inline({ text, color, accent }: { text: string; color: string; accent: string }) {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
+  const parts = splitInlineMarkdown(text);
   return (
     <Text style={{ color, lineHeight: 22, fontSize: 16 }}>
       {parts.map((part, index) => {
-        if (part.startsWith('**') && part.endsWith('**')) {
+        if (part.bold) {
           return (
             <Text key={index} style={{ fontWeight: '800' }}>
-              {part.slice(2, -2)}
+              {part.text}
             </Text>
           );
         }
-        if (part.startsWith('`') && part.endsWith('`')) {
+        if (part.code) {
           return (
             <Text key={index} style={{ fontFamily: 'monospace', color: accent }}>
-              {part.slice(1, -1)}
+              {part.text}
             </Text>
           );
         }
-        return <Text key={index}>{part}</Text>;
+        return <Text key={index}>{part.text}</Text>;
       })}
     </Text>
   );
@@ -100,7 +31,10 @@ function Inline({ text, color, accent }: { text: string; color: string; accent: 
 
 export function LeoMarkdown({ text }: { text: string }) {
   const { colors } = useTheme();
-  const blocks = parseBlocks(text);
+  const blocks = parseLeoMarkdown(text);
+  if (!blocks.length) {
+    return <Text style={{ color: colors.text, lineHeight: 22, fontSize: 16 }}>{text}</Text>;
+  }
   return (
     <View style={{ gap: 8 }}>
       {blocks.map((block, index) => {
@@ -122,6 +56,7 @@ export function LeoMarkdown({ text }: { text: string }) {
           return (
             <Text
               key={index}
+              selectable
               style={{
                 color: colors.text,
                 backgroundColor: colors.accentSoft,
@@ -151,8 +86,8 @@ export function LeoMarkdown({ text }: { text: string }) {
           return (
             <View key={index} style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, overflow: 'hidden' }}>
               <View style={[styles.tableRow, { backgroundColor: colors.accentSoft }]}>
-                {block.headers.map((cell) => (
-                  <Text key={cell} style={[styles.cell, { color: colors.text, fontWeight: '800' }]}>
+                {block.headers.map((cell, cellIndex) => (
+                  <Text key={`${cell}-${cellIndex}`} style={[styles.cell, { color: colors.text, fontWeight: '800' }]}>
                     {cell}
                   </Text>
                 ))}

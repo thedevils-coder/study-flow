@@ -1,3 +1,4 @@
+import { activityDaysFromFocusSessions } from '@/lib/streak';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 import { shouldRecordFocusSession } from '@/lib/validation';
 import type { FocusSession, SessionType } from '@/types';
@@ -91,15 +92,6 @@ export const focusService = {
   },
 
   activityDays(sessions: FocusSession[]) {
-    const days = new Set<string>();
-    for (const session of sessions) {
-      const date = new Date(session.startedAt);
-      days.add(
-        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-          date.getDate(),
-        ).padStart(2, '0')}`,
-      );
-    }
-    return Array.from(days);
+    return activityDaysFromFocusSessions(sessions);
   },
 };

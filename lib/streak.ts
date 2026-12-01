@@ -1,9 +1,23 @@
 import { addDays, dayKey, startOfDay } from '@/lib/dates';
 
+/** Load this many local-calendar days of focus sessions so longest streak is not truncated. */
+export const FOCUS_ACTIVITY_LOOKBACK_DAYS = 3650;
+
 export type StreakResult = {
   current: number;
   longest: number;
 };
+
+/** A study day is a local calendar date that has at least one focus session start. */
+export function activityDaysFromFocusSessions(sessions: { startedAt: string }[]) {
+  const days = new Set<string>();
+  for (const session of sessions) {
+    const date = new Date(session.startedAt);
+    if (Number.isNaN(date.getTime())) continue;
+    days.add(dayKey(date));
+  }
+  return Array.from(days);
+}
 
 export function calculateStreak(activityDays: string[], now = new Date()): StreakResult {
   const days = new Set(activityDays.filter(Boolean));

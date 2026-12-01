@@ -5,8 +5,15 @@
     "scheme": "studyflow",
     "version": "1.0.0",
     "icon": "./assets/images/icon.png",
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "automatic",
+    "androidStatusBar": {
+      "translucent": true,
+      "backgroundColor": "#00000000"
+    },
+    "androidNavigationBar": {
+      "backgroundColor": "#00000000"
+    },
     "plugins": [
       "expo-router",
       [
@@ -48,6 +55,8 @@
     },
     "android": {
       "package": "com.prabhjotkaur.studyflow",
+      "softwareKeyboardLayoutMode": "resize",
+      "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#000000"

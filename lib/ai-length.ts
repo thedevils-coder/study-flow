@@ -7,6 +7,7 @@ export const DEFAULT_GEMINI_THINKING_LEVEL: GeminiThinkingLevel = 'medium';
 export function lengthInstruction(detailLevel: DetailLevel) {
   if (detailLevel === 'short') {
     return [
+      'Start with a direct, concise answer. Never invent facts. If you are uncertain, say so clearly.',
       'Response length: SHORT.',
       'Be concise, but still answer the question completely.',
       'Give the key explanation needed to understand the answer.',
@@ -18,6 +19,7 @@ export function lengthInstruction(detailLevel: DetailLevel) {
 
   if (detailLevel === 'detailed') {
     return [
+      'Start with a direct answer, then expand. Never invent facts. If you are uncertain, say so clearly.',
       'Response length: DETAILED.',
       'Give a genuinely thorough and comprehensive explanation.',
       'Cover the important concepts step-by-step and explain the reasoning clearly.',
@@ -30,6 +32,7 @@ export function lengthInstruction(detailLevel: DetailLevel) {
   }
 
   return [
+    'Start with a direct answer. Never invent facts. If you are uncertain, say so clearly.',
     'Response length: BALANCED.',
     'Give a substantial, complete study-assistant answer.',
     'Explain the important points clearly rather than giving only a brief summary.',

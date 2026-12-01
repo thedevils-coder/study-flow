@@ -5,7 +5,7 @@ import { useAuth } from '@/providers/auth-provider';
 
 type AdsContextValue = {
   adsEnabled: boolean;
-  maybeShowInterstitial: () => void;
+  maybeShowInterstitial: (eventKey?: string) => void;
 };
 
 const AdsContext = createContext<AdsContextValue | null>(null);

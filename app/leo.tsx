@@ -9,6 +9,7 @@ import {
   Alert,
   FlatList,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,8 +17,12 @@ import {
   Text,
   TextInput,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BannerAdSlot } from '@/components/BannerAdSlot';
 import { LeoMessageBubble } from '@/components/LeoMessage';
 import { Screen } from '@/components/Screen';
 import { BRAND } from '@/constants/brand';
@@ -54,7 +59,10 @@ export default function Leo() {
   const { session, tier } = useAuth();
   const { tasks, goals, progress, reloadAi } = useStudy();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  const pinnedToBottom = useRef(true);
+  const [keyboardInset, setKeyboardInset] = useState(0);
   const [prompt, setPrompt] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [detailLevel, setDetailLevel] = useState<DetailLevel>('balanced');
@@ -127,9 +135,39 @@ export default function Leo() {
     });
   }, [conversationId, messages, session?.id]);
 
-  const scrollToEnd = () => {
-    requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
-  };
+  const scrollToEnd = useCallback((animated = true) => {
+    requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated }));
+  }, []);
+
+  const scrollToEndIfPinned = useCallback(
+    (animated = true) => {
+      if (!pinnedToBottom.current) return;
+      scrollToEnd(animated);
+    },
+    [scrollToEnd],
+  );
+
+  const onListScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const distance = contentSize.height - layoutMeasurement.height - contentOffset.y;
+    pinnedToBottom.current = distance < 96;
+  }, []);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvent, (event) => {
+      if (Platform.OS === 'android') {
+        setKeyboardInset(Math.max(0, event.endCoordinates.height - insets.bottom));
+      }
+      scrollToEndIfPinned(true);
+    });
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardInset(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [insets.bottom, scrollToEndIfPinned]);
 
   const addAttachmentFromAsset = async (asset: { uri: string; mimeType?: string | null; name?: string | null; base64?: string | null }) => {
     const name = asset.name || asset.uri.split('/').pop() || 'attachment';
@@ -222,7 +260,8 @@ export default function Leo() {
       setAttachments([]);
       if (files.length) lastAttachments.current = files;
       setMessages([...nextMessages.filter((item) => item.id !== pendingId), pending]);
-      scrollToEnd();
+      pinnedToBottom.current = true;
+      scrollToEnd(true);
 
       try {
         const result = await aiService.chat({
@@ -244,7 +283,7 @@ export default function Leo() {
                 item.id === pendingId ? { ...item, content: `${item.content}${chunk}`, status: 'streaming', error: undefined } : item,
               ),
             );
-            scrollToEnd();
+            scrollToEndIfPinned(false);
           },
         });
         if (!shouldApplyLeoResult(requestUserId, ownerRef.current)) return;
@@ -291,7 +330,7 @@ export default function Leo() {
         setStatusLabel('');
       }
     },
-    [attachments, busy, conversationId, detailLevel, messages, reloadAi, session, studyContext, tier],
+    [attachments, busy, conversationId, detailLevel, messages, reloadAi, scrollToEnd, scrollToEndIfPinned, session, studyContext, tier],
   );
 
   const retryLast = () => {
@@ -303,8 +342,8 @@ export default function Leo() {
   const empty = messages.length === 0;
 
   return (
-    <Screen scroll={false} contentStyle={styles.screen}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <Screen scroll={false} showBanner={false} contentStyle={styles.screen}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={insets.top}>
         <View style={styles.top}>
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} style={styles.iconBtn}>
             <Ionicons name="chevron-back" size={22} color={colors.text} />
@@ -325,7 +364,10 @@ export default function Leo() {
           style={{ flex: 1 }}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
-          onContentSizeChange={scrollToEnd}
+          keyboardDismissMode="interactive"
+          onScroll={onListScroll}
+          scrollEventThrottle={16}
+          onContentSizeChange={() => scrollToEndIfPinned(true)}
           ListEmptyComponent={
             <View style={styles.hero}>
               <Image source={require('../assets/images/leo-robot.png')} style={styles.robot} />
@@ -386,7 +428,17 @@ export default function Leo() {
           ))}
         </View>
 
-        <View style={[styles.composer, { borderColor: colors.border, backgroundColor: colors.card }]}>
+        <BannerAdSlot />
+        <View
+          style={[
+            styles.composer,
+            {
+              borderColor: colors.border,
+              backgroundColor: colors.card,
+              marginBottom: Platform.OS === 'android' ? keyboardInset : 0,
+            },
+          ]}
+        >
           <Pressable accessibilityRole="button" accessibilityLabel="Attach a study file" onPress={() => void pickDocument()} style={styles.iconBtn}>
             <Ionicons name="attach-outline" size={22} color={colors.accent} />
           </Pressable>
@@ -401,6 +453,10 @@ export default function Leo() {
             style={[styles.input, { color: colors.text }]}
             multiline
             editable={!busy}
+            textAlignVertical="top"
+            underlineColorAndroid="transparent"
+            selectionColor={colors.accent}
+            autoCorrect
             onSubmitEditing={() => void send(prompt)}
           />
           <Pressable

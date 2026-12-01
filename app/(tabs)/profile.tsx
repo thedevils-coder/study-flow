@@ -4,7 +4,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Card } from '@/components/Card';
 import { ListRow } from '@/components/ListRow';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
-import { Screen } from '@/components/Screen';
+import { Screen, TAB_SCREEN_EDGES } from '@/components/Screen';
 import { displayPlanLabel } from '@/lib/entitlements';
 import { useAuth } from '@/providers/auth-provider';
 import { useStudy } from '@/providers/study-provider';
@@ -17,7 +17,7 @@ export default function Profile() {
   const { colors } = useTheme();
 
   return (
-    <Screen>
+    <Screen edges={TAB_SCREEN_EDGES}>
       <Text style={[styles.title, { color: colors.text }]}>Profile</Text>
       <Card style={styles.person}>
         <ProfileAvatar uri={session?.avatarUrl} size={64} />
@@ -30,6 +30,9 @@ export default function Profile() {
       <View style={[styles.streak, { backgroundColor: colors.accent }]}>
         <Text style={styles.streakText}>
           Current streak · {progress.currentStreak} {progress.currentStreak === 1 ? 'day' : 'days'}
+        </Text>
+        <Text style={styles.longestText}>
+          Longest streak · {progress.longestStreak} {progress.longestStreak === 1 ? 'day' : 'days'}
         </Text>
       </View>
 
@@ -81,4 +84,5 @@ const styles = StyleSheet.create({
   name: { fontSize: 19, fontWeight: '900' },
   streak: { borderRadius: 16, padding: 18, marginBottom: 14 },
   streakText: { color: 'white', fontWeight: '800' },
+  longestText: { color: 'rgba(255,255,255,0.85)', fontWeight: '700', marginTop: 6 },
 });

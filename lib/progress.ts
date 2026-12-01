@@ -120,6 +120,7 @@ export function summarizeProgress(input: {
       chart,
       weekStart,
       currentStreak: streak.current,
+      longestStreak: streak.longest,
     }),
   };
 }
@@ -131,6 +132,7 @@ export function buildInsights(input: {
   chart: DayStudyPoint[];
   weekStart: Date;
   currentStreak: number;
+  longestStreak?: number;
 }) {
   const insights: string[] = [];
   const change = percentChange(input.weekSeconds, input.previousWeekSeconds);
@@ -163,6 +165,9 @@ export function buildInsights(input: {
 
   if (input.currentStreak > 0) {
     insights.push(`Your current study streak is ${input.currentStreak} day${input.currentStreak === 1 ? '' : 's'}.`);
+  }
+  if (input.longestStreak && input.longestStreak > (input.currentStreak || 0)) {
+    insights.push(`Your longest study streak is ${input.longestStreak} days.`);
   }
 
   return insights;

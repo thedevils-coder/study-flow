@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { Screen } from '@/components/Screen';
+import { Screen, TAB_SCREEN_EDGES } from '@/components/Screen';
 import { formatClock } from '@/lib/dates';
 import { hasProAccess } from '@/lib/entitlements';
 import { useAuth } from '@/providers/auth-provider';
@@ -38,7 +38,7 @@ export default function Focus() {
   const percent = 1 - state.remainingSeconds / Math.max(state.durationSeconds, 1);
 
   return (
-    <Screen>
+    <Screen edges={TAB_SCREEN_EDGES}>
       <Text style={[styles.title, { color: colors.text }]}>Focus</Text>
       <Text style={[styles.sub, { color: colors.secondaryText }]}>Default session: 25 minutes. Reset does not save a session.</Text>
 

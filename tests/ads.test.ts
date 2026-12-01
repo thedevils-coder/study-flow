@@ -1,8 +1,14 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { GOOGLE_TEST_AD_IDS } from '@/lib/ad-config';
+import {
+  AD_INTERSTITIAL_COOLDOWN_MS,
+  canShowInterstitial,
+  isGoalNewlyCompleted,
+  isTaskNewlyCompleted,
+} from '@/lib/ads-policy';
 import { shouldShowAds } from '@/lib/plans';
 import type { UserSession } from '@/types';
 
@@ -26,14 +32,111 @@ describe('ad eligibility', () => {
     ).toBe(false);
   });
 
-  it('keeps official Google test IDs as development defaults', () => {
+  it('keeps official Google test IDs as development defaults for banners and interstitials', () => {
     expect(GOOGLE_TEST_AD_IDS.androidAppId).toMatch(/^ca-app-pub-3940256099942544~/);
     expect(GOOGLE_TEST_AD_IDS.androidBanner).toMatch(/^ca-app-pub-3940256099942544\//);
+    expect(GOOGLE_TEST_AD_IDS.androidInterstitial).toMatch(/^ca-app-pub-3940256099942544\//);
+    expect(GOOGLE_TEST_AD_IDS.androidBanner).not.toBe(GOOGLE_TEST_AD_IDS.androidInterstitial);
+  });
+
+  it('enforces a 3-minute interstitial cooldown and event-key dedupe', () => {
+    expect(AD_INTERSTITIAL_COOLDOWN_MS).toBe(180_000);
+    const seen = new Set<string>(['task-complete:1']);
+    expect(
+      canShowInterstitial({
+        adsEnabled: true,
+        now: 200_000,
+        lastShownAt: 10_000,
+        eventKey: 'task-complete:2',
+        seenEventKeys: seen,
+      }),
+    ).toBe(true);
+    expect(
+      canShowInterstitial({
+        adsEnabled: true,
+        now: 200_000,
+        lastShownAt: 50_000,
+        eventKey: 'task-complete:1',
+        seenEventKeys: seen,
+      }),
+    ).toBe(false);
+    expect(
+      canShowInterstitial({
+        adsEnabled: true,
+        now: 100_000,
+        lastShownAt: 50_000,
+        eventKey: 'task-complete:3',
+        seenEventKeys: new Set(),
+      }),
+    ).toBe(false);
+    expect(
+      canShowInterstitial({
+        adsEnabled: false,
+        now: 200_000,
+        lastShownAt: 0,
+        eventKey: 'task-complete:4',
+        seenEventKeys: new Set(),
+      }),
+    ).toBe(false);
+  });
+
+  it('only fires completion ads on the false-to-true transition', () => {
+    expect(isTaskNewlyCompleted(false, true)).toBe(true);
+    expect(isTaskNewlyCompleted(true, true)).toBe(false);
+    expect(isGoalNewlyCompleted({ currentValue: 4, targetValue: 5 }, { currentValue: 5, targetValue: 5 })).toBe(true);
+    expect(isGoalNewlyCompleted({ currentValue: 5, targetValue: 5 }, { currentValue: 6, targetValue: 5 })).toBe(false);
   });
 
   it('does not import the native AdMob module on web', () => {
     const web = readFileSync(path.resolve(__dirname, '../providers/ads-provider.web.tsx'), 'utf8');
     expect(web).not.toMatch(/react-native-google-mobile-ads/);
     expect(web).toMatch(/maybeShowInterstitial: \(\) => undefined/);
+    const screen = readFileSync(path.resolve(__dirname, '../components/Screen.tsx'), 'utf8');
+    expect(screen).toMatch(/BannerAdSlot/);
+  });
+
+  it('does not ship native ads', () => {
+    expect(existsSync(path.resolve(__dirname, '../components/NativeAdSlot.tsx'))).toBe(false);
+    expect(existsSync(path.resolve(__dirname, '../components/NativeAdSlot.web.tsx'))).toBe(false);
+    const leoMessage = readFileSync(path.resolve(__dirname, '../components/LeoMessage.tsx'), 'utf8');
+    expect(leoMessage).not.toMatch(/NativeAdSlot/);
+    const config = readFileSync(path.resolve(__dirname, '../lib/ad-config.ts'), 'utf8');
+    expect(config).not.toMatch(/NATIVE_UNIT_ID/);
+    expect(config).not.toMatch(/nativeAdUnitId/);
+    const example = readFileSync(path.resolve(__dirname, '../.env.example'), 'utf8');
+    expect(example).not.toMatch(/NATIVE_UNIT_ID/);
+    const docs = readFileSync(path.resolve(__dirname, '../docs/CONFIGURATION.md'), 'utf8');
+    expect(docs).not.toMatch(/NATIVE_UNIT_ID/);
+  });
+
+  it('places banners on every intended signed-in screen', () => {
+    const files = [
+      'app/(tabs)/index.tsx',
+      'app/(tabs)/plan.tsx',
+      'app/(tabs)/focus.tsx',
+      'app/(tabs)/progress.tsx',
+      'app/(tabs)/profile.tsx',
+      'app/leo.tsx',
+      'app/settings.tsx',
+      'app/task/new.tsx',
+      'app/task/[id].tsx',
+      'app/goals.tsx',
+      'app/ai-history.tsx',
+      'app/focus-history.tsx',
+      'app/subscription.tsx',
+      'app/ai-meter.tsx',
+      'app/schedule-maker.tsx',
+      'app/achievements.tsx',
+    ];
+    for (const file of files) {
+      const source = readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+      expect(source, file).toMatch(/Screen|BannerAdSlot/);
+    }
+    const leo = readFileSync(path.resolve(__dirname, '../app/leo.tsx'), 'utf8');
+    expect(leo).toMatch(/BannerAdSlot/);
+    const config = readFileSync(path.resolve(__dirname, '../lib/ad-config.ts'), 'utf8');
+    expect(config).toMatch(/EAS_BUILD_PROFILE === 'production'/);
+    expect(config).toMatch(/EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID/);
+    expect(config).toMatch(/EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID/);
   });
 });

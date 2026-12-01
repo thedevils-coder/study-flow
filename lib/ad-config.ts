@@ -47,4 +47,4 @@ export function interstitialAdUnitId(platform: 'android' | 'ios' | 'web' | strin
   return envValue('EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID') || GOOGLE_TEST_AD_IDS.androidInterstitial;
 }
 
-export const AD_INTERSTITIAL_COOLDOWN_MS = 3 * 60 * 1000;
+export { AD_INTERSTITIAL_COOLDOWN_MS } from '@/lib/ads-policy';
