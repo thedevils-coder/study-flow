@@ -21,8 +21,8 @@ These are account actions, not application-code gaps.
 | Google Play app + subscriptions | Play Console | Required before production IAP works. Basic is free; Pro is ₹299/month or ₹2,500/year. |
 | AdMob Android App ID | EAS production env `EXPO_PUBLIC_ADMOB_ANDROID_APP_ID` | Development/preview use Google test App IDs. |
 | AdMob iOS App ID | EAS production env `EXPO_PUBLIC_ADMOB_IOS_APP_ID` | Optional unless shipping iOS. |
-| AdMob Android banner / interstitial / native unit IDs | EAS production env `EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID`, `EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID`, `EXPO_PUBLIC_ADMOB_ANDROID_NATIVE_UNIT_ID` | Native is separate from banner. Do not publish test IDs as production IDs. If a production env is missing, the app falls back to Google test IDs. |
-| AdMob iOS banner / interstitial / native unit IDs | EAS production env `EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID`, `EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID`, `EXPO_PUBLIC_ADMOB_IOS_NATIVE_UNIT_ID` | Same fallback as Android. Native must not reuse the banner unit. |
+| AdMob Android banner / interstitial unit IDs | EAS production env `EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID` and `EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID` | Study Flow does not use native ads. Do not publish test IDs as production IDs. If a production env is missing, the app falls back to Google test IDs. |
+| AdMob iOS banner / interstitial unit IDs | EAS production env `EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID` and `EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID` | Same fallback as Android. Optional unless shipping iOS. |
 | Resend | Supabase Auth email | Domain `auth.getstudyflow.in` |
 | PayPal / Razorpay | Not for Play digital IAP | Modular stubs only |
 | EAS Update | Production profile only | Preview/development use the embedded bundle. Publish with `eas update --channel production` when you want OTA. |

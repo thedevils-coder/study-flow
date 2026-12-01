@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { GOOGLE_TEST_AD_IDS, nativeAdUnitId } from '@/lib/ad-config';
+import { GOOGLE_TEST_AD_IDS } from '@/lib/ad-config';
 import {
   AD_INTERSTITIAL_COOLDOWN_MS,
   canShowInterstitial,
@@ -32,13 +32,11 @@ describe('ad eligibility', () => {
     ).toBe(false);
   });
 
-  it('keeps official Google test IDs as development defaults', () => {
+  it('keeps official Google test IDs as development defaults for banners and interstitials', () => {
     expect(GOOGLE_TEST_AD_IDS.androidAppId).toMatch(/^ca-app-pub-3940256099942544~/);
     expect(GOOGLE_TEST_AD_IDS.androidBanner).toMatch(/^ca-app-pub-3940256099942544\//);
-    expect(GOOGLE_TEST_AD_IDS.androidNative).toBe('ca-app-pub-3940256099942544/2247696110');
-    expect(GOOGLE_TEST_AD_IDS.iosNative).toBe('ca-app-pub-3940256099942544/3986624511');
-    expect(GOOGLE_TEST_AD_IDS.androidBanner).not.toBe(GOOGLE_TEST_AD_IDS.androidNative);
-    expect(nativeAdUnitId('android')).toBe(GOOGLE_TEST_AD_IDS.androidNative);
+    expect(GOOGLE_TEST_AD_IDS.androidInterstitial).toMatch(/^ca-app-pub-3940256099942544\//);
+    expect(GOOGLE_TEST_AD_IDS.androidBanner).not.toBe(GOOGLE_TEST_AD_IDS.androidInterstitial);
   });
 
   it('enforces a 3-minute interstitial cooldown and event-key dedupe', () => {
@@ -93,16 +91,25 @@ describe('ad eligibility', () => {
     const web = readFileSync(path.resolve(__dirname, '../providers/ads-provider.web.tsx'), 'utf8');
     expect(web).not.toMatch(/react-native-google-mobile-ads/);
     expect(web).toMatch(/maybeShowInterstitial: \(\) => undefined/);
-    const nativeWeb = readFileSync(path.resolve(__dirname, '../components/NativeAdSlot.web.tsx'), 'utf8');
-    expect(nativeWeb).not.toMatch(/react-native-google-mobile-ads/);
     const screen = readFileSync(path.resolve(__dirname, '../components/Screen.tsx'), 'utf8');
     expect(screen).toMatch(/BannerAdSlot/);
-    const leoMessage = readFileSync(path.resolve(__dirname, '../components/LeoMessage.tsx'), 'utf8');
-    expect(leoMessage).toMatch(/NativeAdSlot/);
-    expect(leoMessage).toMatch(/message\.status === 'complete'/);
   });
 
-  it('places banners on every intended signed-in screen and wires production native unit env names', () => {
+  it('does not ship native ads', () => {
+    expect(existsSync(path.resolve(__dirname, '../components/NativeAdSlot.tsx'))).toBe(false);
+    expect(existsSync(path.resolve(__dirname, '../components/NativeAdSlot.web.tsx'))).toBe(false);
+    const leoMessage = readFileSync(path.resolve(__dirname, '../components/LeoMessage.tsx'), 'utf8');
+    expect(leoMessage).not.toMatch(/NativeAdSlot/);
+    const config = readFileSync(path.resolve(__dirname, '../lib/ad-config.ts'), 'utf8');
+    expect(config).not.toMatch(/NATIVE_UNIT_ID/);
+    expect(config).not.toMatch(/nativeAdUnitId/);
+    const example = readFileSync(path.resolve(__dirname, '../.env.example'), 'utf8');
+    expect(example).not.toMatch(/NATIVE_UNIT_ID/);
+    const docs = readFileSync(path.resolve(__dirname, '../docs/CONFIGURATION.md'), 'utf8');
+    expect(docs).not.toMatch(/NATIVE_UNIT_ID/);
+  });
+
+  it('places banners on every intended signed-in screen', () => {
     const files = [
       'app/(tabs)/index.tsx',
       'app/(tabs)/plan.tsx',
@@ -128,11 +135,8 @@ describe('ad eligibility', () => {
     const leo = readFileSync(path.resolve(__dirname, '../app/leo.tsx'), 'utf8');
     expect(leo).toMatch(/BannerAdSlot/);
     const config = readFileSync(path.resolve(__dirname, '../lib/ad-config.ts'), 'utf8');
-    expect(config).toMatch(/EXPO_PUBLIC_ADMOB_ANDROID_NATIVE_UNIT_ID/);
-    expect(config).toMatch(/EXPO_PUBLIC_ADMOB_IOS_NATIVE_UNIT_ID/);
     expect(config).toMatch(/EAS_BUILD_PROFILE === 'production'/);
-    const example = readFileSync(path.resolve(__dirname, '../.env.example'), 'utf8');
-    expect(example).toMatch(/EXPO_PUBLIC_ADMOB_ANDROID_NATIVE_UNIT_ID/);
-    expect(example).toMatch(/EXPO_PUBLIC_ADMOB_IOS_NATIVE_UNIT_ID/);
+    expect(config).toMatch(/EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID/);
+    expect(config).toMatch(/EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID/);
   });
 });

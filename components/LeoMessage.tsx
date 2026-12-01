@@ -5,7 +5,6 @@ import React from 'react';
 import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LeoMarkdown } from '@/components/LeoMarkdown';
-import { NativeAdSlot } from '@/components/NativeAdSlot';
 import type { AiArtifact, AiSource, ChatMessage } from '@/lib/ai-types';
 import { artifactHref } from '@/lib/ai-artifacts';
 import { useTheme } from '@/providers/theme-provider';
@@ -142,7 +141,6 @@ export function LeoMessageBubble({
         ) : null}
         {!isUser ? <Sources sources={message.sources ?? []} /> : null}
         {!isUser ? <Artifacts artifacts={message.artifacts ?? []} /> : null}
-        {!isUser && message.status === 'complete' && Boolean(message.content) ? <NativeAdSlot /> : null}
         {message.status === 'error' ? (
           <View style={{ marginTop: 10, gap: 8 }}>
             <Text style={{ color: colors.danger, lineHeight: 20 }}>
