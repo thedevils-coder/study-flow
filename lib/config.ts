@@ -1,41 +1,23 @@
-import Constants from 'expo-constants';
-
+import { extraString, readExpoExtra } from '@/lib/expo-extra';
+import { expoPublicEnv } from '@/lib/expo-public-env';
 import { extraFlag } from '@/lib/tester-core';
 import { normalizeSupabaseUrl } from '@/lib/supabase-url';
 
-function readExtra(): Record<string, unknown> {
-  const expoConfig = Constants.expoConfig as { extra?: Record<string, unknown> } | null | undefined;
-  const manifest = Constants.manifest as { extra?: Record<string, unknown> } | null | undefined;
-  return expoConfig?.extra ?? manifest?.extra ?? {};
-}
-
-const extra = readExtra();
-
-const env = (key: string) => {
-  const fromProcess = process.env[key];
-  if (fromProcess) return fromProcess;
-  const fromExtra = extra[key];
-  return typeof fromExtra === 'string' ? fromExtra : '';
-};
-
-const extraString = (key: string) => {
-  const value = extra[key];
-  return typeof value === 'string' ? value : '';
-};
-
-const testerAccountEnabled = extraFlag(extra.testerAccountEnabled);
+const extra = readExpoExtra();
 
 export const publicConfig = {
-  supabaseUrl: normalizeSupabaseUrl(env('EXPO_PUBLIC_SUPABASE_URL')),
-  supabasePublishableKey: env('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'),
-  revenueCatIosKey: env('EXPO_PUBLIC_REVENUECAT_IOS_API_KEY'),
-  revenueCatAndroidKey: env('EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY'),
-  revenueCatEntitlementId: env('EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID') || 'basic',
-  testerEmail: testerAccountEnabled === false ? '' : env('EXPO_PUBLIC_TESTER_EMAIL') || extraString('testerEmail'),
-  testerPassword:
-    testerAccountEnabled === false
-      ? ''
-      : env('EXPO_PUBLIC_TESTER_PASSWORD') || extraString('testerPassword') || extraString('EXPO_PUBLIC_TESTER_PASSWORD'),
+  supabaseUrl: normalizeSupabaseUrl(
+    expoPublicEnv.supabaseUrl || extraString(extra, 'EXPO_PUBLIC_SUPABASE_URL'),
+  ),
+  supabasePublishableKey:
+    expoPublicEnv.supabasePublishableKey || extraString(extra, 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'),
+  revenueCatIosKey: expoPublicEnv.revenueCatIosKey || extraString(extra, 'EXPO_PUBLIC_REVENUECAT_IOS_API_KEY'),
+  revenueCatAndroidKey:
+    expoPublicEnv.revenueCatAndroidKey || extraString(extra, 'EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY'),
+  revenueCatEntitlementId:
+    expoPublicEnv.revenueCatEntitlementId || extraString(extra, 'EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID') || 'basic',
+  testerEmail: extraFlag(extra.testerAccountEnabled) === false ? '' : extraString(extra, 'testerEmail'),
+  testerPassword: extraFlag(extra.testerAccountEnabled) === false ? '' : extraString(extra, 'testerPassword'),
 };
 
 export const isSupabaseConfigured = Boolean(
