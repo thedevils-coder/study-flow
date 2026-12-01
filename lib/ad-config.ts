@@ -1,50 +1,36 @@
-/**
- * Official Google test IDs for development and preview.
- * Production unit IDs must come from EXPO_PUBLIC_ADMOB_* env (EAS production).
- * This file never invents production ad unit IDs.
- */
-export const GOOGLE_TEST_AD_IDS = {
-  androidAppId: 'ca-app-pub-3940256099942544~3347511713',
-  iosAppId: 'ca-app-pub-3940256099942544~1458002511',
-  androidBanner: 'ca-app-pub-3940256099942544/6300978111',
-  androidInterstitial: 'ca-app-pub-3940256099942544/1033173712',
-  iosBanner: 'ca-app-pub-3940256099942544/2934735716',
-  iosInterstitial: 'ca-app-pub-3940256099942544/4411468910',
-} as const;
+import { extraRecord, extraString, readExpoExtra } from '@/lib/expo-extra';
+import { expoPublicEnv } from '@/lib/expo-public-env';
 
-const PRODUCTION_PROFILE = process.env.EAS_BUILD_PROFILE === 'production';
+export { AD_INTERSTITIAL_COOLDOWN_MS } from '@/lib/ads-policy';
 
-function envValue(key: string) {
-  const value = process.env[key];
-  return value && value.trim() ? value.trim() : '';
+function extraAds() {
+  return extraRecord(readExpoExtra(), 'ads');
 }
 
+function extraAdString(key: string) {
+  return extraString(extraAds(), key);
+}
+
+/**
+ * Ad unit IDs come from Expo extra first. app.config.js writes production IDs
+ * only for EAS production, and official Google test IDs for every other profile.
+ * Static EXPO_PUBLIC_* reads are a Metro-inlined fallback for production.
+ */
 export function googleMobileAdsAppIds() {
-  if (!PRODUCTION_PROFILE) {
-    return { android: GOOGLE_TEST_AD_IDS.androidAppId, ios: GOOGLE_TEST_AD_IDS.iosAppId };
-  }
   return {
-    android: envValue('EXPO_PUBLIC_ADMOB_ANDROID_APP_ID') || GOOGLE_TEST_AD_IDS.androidAppId,
-    ios: envValue('EXPO_PUBLIC_ADMOB_IOS_APP_ID') || GOOGLE_TEST_AD_IDS.iosAppId,
+    android: extraAdString('androidAppId') || expoPublicEnv.admobAndroidAppId,
+    ios: extraAdString('iosAppId') || expoPublicEnv.admobIosAppId,
   };
 }
 
 export function bannerAdUnitId(platform: 'android' | 'ios' | 'web' | string) {
-  if (!PRODUCTION_PROFILE) {
-    return platform === 'ios' ? GOOGLE_TEST_AD_IDS.iosBanner : GOOGLE_TEST_AD_IDS.androidBanner;
-  }
-  if (platform === 'ios') return envValue('EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID') || GOOGLE_TEST_AD_IDS.iosBanner;
-  return envValue('EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID') || GOOGLE_TEST_AD_IDS.androidBanner;
+  if (platform === 'ios') return extraAdString('iosBanner') || expoPublicEnv.admobIosBannerUnitId;
+  return extraAdString('androidBanner') || expoPublicEnv.admobAndroidBannerUnitId;
 }
 
 export function interstitialAdUnitId(platform: 'android' | 'ios' | 'web' | string) {
-  if (!PRODUCTION_PROFILE) {
-    return platform === 'ios' ? GOOGLE_TEST_AD_IDS.iosInterstitial : GOOGLE_TEST_AD_IDS.androidInterstitial;
-  }
   if (platform === 'ios') {
-    return envValue('EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID') || GOOGLE_TEST_AD_IDS.iosInterstitial;
+    return extraAdString('iosInterstitial') || expoPublicEnv.admobIosInterstitialUnitId;
   }
-  return envValue('EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID') || GOOGLE_TEST_AD_IDS.androidInterstitial;
+  return extraAdString('androidInterstitial') || expoPublicEnv.admobAndroidInterstitialUnitId;
 }
-
-export { AD_INTERSTITIAL_COOLDOWN_MS } from '@/lib/ads-policy';

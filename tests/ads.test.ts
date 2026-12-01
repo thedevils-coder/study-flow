@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { GOOGLE_TEST_AD_IDS } from '@/lib/ad-config';
+import { GOOGLE_TEST_AD_IDS } from '@/lib/google-test-ads';
 import {
   AD_INTERSTITIAL_COOLDOWN_MS,
   canShowInterstitial,
@@ -134,9 +134,14 @@ describe('ad eligibility', () => {
     }
     const leo = readFileSync(path.resolve(__dirname, '../app/leo.tsx'), 'utf8');
     expect(leo).toMatch(/BannerAdSlot/);
-    const config = readFileSync(path.resolve(__dirname, '../lib/ad-config.ts'), 'utf8');
-    expect(config).toMatch(/EAS_BUILD_PROFILE === 'production'/);
-    expect(config).toMatch(/EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID/);
-    expect(config).toMatch(/EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID/);
+    const adConfig = readFileSync(path.resolve(__dirname, '../lib/ad-config.ts'), 'utf8');
+    expect(adConfig).toMatch(/admobAndroidBannerUnitId/);
+    expect(adConfig).toMatch(/admobAndroidInterstitialUnitId/);
+    expect(adConfig).not.toMatch(/EAS_BUILD_PROFILE/);
+    expect(adConfig).not.toMatch(/NATIVE_UNIT_ID/);
+    const appConfig = readFileSync(path.resolve(__dirname, '../app.config.js'), 'utf8');
+    expect(appConfig).toMatch(/EAS_BUILD_PROFILE === 'production'/);
+    expect(appConfig).toMatch(/useProductionIds/);
+    expect(appConfig).toMatch(/assertProductionPublicConfig/);
   });
 });
