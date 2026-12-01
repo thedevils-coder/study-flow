@@ -99,5 +99,40 @@ describe('ad eligibility', () => {
     expect(screen).toMatch(/BannerAdSlot/);
     const leoMessage = readFileSync(path.resolve(__dirname, '../components/LeoMessage.tsx'), 'utf8');
     expect(leoMessage).toMatch(/NativeAdSlot/);
+    expect(leoMessage).toMatch(/message\.status === 'complete'/);
+  });
+
+  it('places banners on every intended signed-in screen and wires production native unit env names', () => {
+    const files = [
+      'app/(tabs)/index.tsx',
+      'app/(tabs)/plan.tsx',
+      'app/(tabs)/focus.tsx',
+      'app/(tabs)/progress.tsx',
+      'app/(tabs)/profile.tsx',
+      'app/leo.tsx',
+      'app/settings.tsx',
+      'app/task/new.tsx',
+      'app/task/[id].tsx',
+      'app/goals.tsx',
+      'app/ai-history.tsx',
+      'app/focus-history.tsx',
+      'app/subscription.tsx',
+      'app/ai-meter.tsx',
+      'app/schedule-maker.tsx',
+      'app/achievements.tsx',
+    ];
+    for (const file of files) {
+      const source = readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+      expect(source, file).toMatch(/Screen|BannerAdSlot/);
+    }
+    const leo = readFileSync(path.resolve(__dirname, '../app/leo.tsx'), 'utf8');
+    expect(leo).toMatch(/BannerAdSlot/);
+    const config = readFileSync(path.resolve(__dirname, '../lib/ad-config.ts'), 'utf8');
+    expect(config).toMatch(/EXPO_PUBLIC_ADMOB_ANDROID_NATIVE_UNIT_ID/);
+    expect(config).toMatch(/EXPO_PUBLIC_ADMOB_IOS_NATIVE_UNIT_ID/);
+    expect(config).toMatch(/EAS_BUILD_PROFILE === 'production'/);
+    const example = readFileSync(path.resolve(__dirname, '../.env.example'), 'utf8');
+    expect(example).toMatch(/EXPO_PUBLIC_ADMOB_ANDROID_NATIVE_UNIT_ID/);
+    expect(example).toMatch(/EXPO_PUBLIC_ADMOB_IOS_NATIVE_UNIT_ID/);
   });
 });
