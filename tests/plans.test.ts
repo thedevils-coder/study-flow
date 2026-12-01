@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { defaultPricing } from '@/services/pricing';
 import { PLAN_CONFIG, getDailyAiLimit, getPlanConfig, shouldShowAds } from '@/lib/plans';
+import { PAID_PRODUCT_IDS, PRODUCT_IDS } from '@/lib/products';
 import { canUseKind, dailyAiLimit, getTier } from '@/lib/entitlements';
 import type { UserSession } from '@/types';
 
@@ -48,5 +49,13 @@ describe('plan configuration', () => {
         'pro',
       ),
     ).toBe(false);
+  });
+
+  it('keeps existing Play and RevenueCat product identifiers', () => {
+    expect(PRODUCT_IDS.proMonthly).toBe('studyflow_pro_monthly');
+    expect(PRODUCT_IDS.proYearly).toBe('studyflow_pro_yearly');
+    expect(PRODUCT_IDS.basicMonthly).toBe('studyflow_basic_monthly');
+    expect(PRODUCT_IDS.basicYearly).toBe('studyflow_basic_yearly');
+    expect([...PAID_PRODUCT_IDS]).toEqual(['studyflow_pro_monthly', 'studyflow_pro_yearly']);
   });
 });

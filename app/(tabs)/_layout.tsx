@@ -1,35 +1,52 @@
 import { Ionicons } from '@expo/vector-icons';
+import { PlatformPressable } from '@react-navigation/elements';
 import { Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/providers/theme-provider';
 
-function CenterButton() {
+function FocusTabIcon() {
   const { colors } = useTheme();
   return (
-    <View style={[styles.fab, { backgroundColor: colors.accent }]}>
-      <Ionicons name="add" size={28} color={colors.accentText} />
+    <View style={[styles.focusIcon, { backgroundColor: colors.accent }]}>
+      <Ionicons name="timer" size={22} color={colors.accentText} />
     </View>
   );
 }
 
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 8);
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.mutedText,
         tabBarStyle: {
           backgroundColor: colors.tabBar,
           borderTopColor: colors.border,
-          height: 64,
-          paddingBottom: 8,
-          paddingTop: 8,
+          height: 56 + bottomInset,
+          paddingBottom: bottomInset,
+          paddingTop: 6,
+          elevation: 0,
+        },
+        tabBarItemStyle: {
+          minHeight: 48,
+          paddingVertical: 2,
         },
         tabBarLabelStyle: { fontWeight: '700', fontSize: 11 },
+        tabBarButton: (props) => (
+          <PlatformPressable
+            {...props}
+            hitSlop={12}
+            pressColor={colors.accentSoft}
+          />
+        ),
       }}
     >
       <Tabs.Screen
@@ -37,6 +54,7 @@ export default function TabsLayout() {
         options={{
           title: 'Home',
           tabBarIcon: ({ color, size }) => <Ionicons name="home" color={color} size={size} />,
+          tabBarAccessibilityLabel: 'Home',
         }}
       />
       <Tabs.Screen
@@ -44,18 +62,16 @@ export default function TabsLayout() {
         options={{
           title: 'Plan',
           tabBarIcon: ({ color, size }) => <Ionicons name="calendar-outline" color={color} size={size} />,
+          tabBarAccessibilityLabel: 'Plan',
         }}
       />
       <Tabs.Screen
         name="focus"
         options={{
           title: 'Focus',
-          tabBarIcon: () => (
-            <View style={styles.centerSlot}>
-              <CenterButton />
-            </View>
-          ),
+          tabBarIcon: () => <FocusTabIcon />,
           tabBarLabel: 'Focus',
+          tabBarAccessibilityLabel: 'Focus',
         }}
       />
       <Tabs.Screen
@@ -63,6 +79,7 @@ export default function TabsLayout() {
         options={{
           title: 'Progress',
           tabBarIcon: ({ color, size }) => <Ionicons name="bar-chart-outline" color={color} size={size} />,
+          tabBarAccessibilityLabel: 'Progress',
         }}
       />
       <Tabs.Screen
@@ -70,6 +87,7 @@ export default function TabsLayout() {
         options={{
           title: 'Profile',
           tabBarIcon: ({ color, size }) => <Ionicons name="person-outline" color={color} size={size} />,
+          tabBarAccessibilityLabel: 'Profile',
         }}
       />
     </Tabs>
@@ -77,17 +95,11 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  centerSlot: { top: -12, alignItems: 'center', justifyContent: 'center' },
-  fab: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+  focusIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#5932E8',
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
   },
 });

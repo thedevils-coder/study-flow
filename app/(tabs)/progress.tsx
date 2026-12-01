@@ -1,13 +1,12 @@
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { BannerAdSlot } from '@/components/BannerAdSlot';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { ErrorState } from '@/components/ErrorState';
 import { GoalCard } from '@/components/GoalCard';
 import { LoadingState } from '@/components/LoadingState';
-import { Screen } from '@/components/Screen';
+import { Screen, TAB_SCREEN_EDGES } from '@/components/Screen';
 import { StatCard } from '@/components/StatCard';
 import { formatDuration } from '@/lib/dates';
 import { hasProAccess } from '@/lib/entitlements';
@@ -26,7 +25,7 @@ export default function Progress() {
       : `${progress.weekChangePercent >= 0 ? 'Up' : 'Down'} ${Math.abs(progress.weekChangePercent)}% from last week`;
 
   return (
-    <Screen>
+    <Screen edges={TAB_SCREEN_EDGES}>
       <Text style={[styles.title, { color: colors.text }]}>Progress</Text>
       {loading ? <LoadingState message="Calculating from your sessions..." /> : null}
       {error ? <ErrorState message={error} onRetry={() => void refresh()} /> : null}
@@ -38,7 +37,7 @@ export default function Progress() {
       </View>
       <View style={[styles.row, { marginTop: 12 }]}>
         <StatCard label="Focus sessions" value={String(progress.todaySessions)} />
-        <StatCard label="Streak" value={`${progress.currentStreak}d`} />
+        <StatCard label="Streak" value={`${progress.currentStreak}d`} hint={`Longest ${progress.longestStreak}d`} />
       </View>
 
       <Text style={[styles.kicker, { color: colors.secondaryText }]}>This week</Text>
@@ -100,7 +99,6 @@ export default function Progress() {
           <GoalCard key={goal.id} goal={goal} onPress={() => router.push('/goals')} />
         ))
       )}
-      <BannerAdSlot />
     </Screen>
   );
 }

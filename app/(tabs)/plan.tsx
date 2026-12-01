@@ -2,11 +2,10 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
-import { BannerAdSlot } from '@/components/BannerAdSlot';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
-import { Screen } from '@/components/Screen';
+import { Screen, TAB_SCREEN_EDGES } from '@/components/Screen';
 import { TaskRow } from '@/components/TaskRow';
 import {
   addDays,
@@ -66,7 +65,7 @@ export default function Plan() {
   }, [cursor, view]);
 
   return (
-    <Screen>
+    <Screen edges={TAB_SCREEN_EDGES}>
       <Text style={[styles.title, { color: colors.text }]}>Plan</Text>
       <View style={styles.nav}>
         <Pressable onPress={() => shift(-1)}><Text style={{ color: colors.accent, fontWeight: '800' }}>Prev</Text></Pressable>
@@ -143,7 +142,6 @@ export default function Plan() {
       )}
 
       <Button label="Add task" onPress={() => router.push('/task/new')} />
-      <BannerAdSlot />
     </Screen>
   );
 }

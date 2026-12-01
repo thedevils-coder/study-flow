@@ -356,6 +356,7 @@ describe('Leo response length modes', () => {
   it('instructs Short mode to stay concise without a hard word count', () => {
     const instruction = lengthInstruction('short');
     expect(instruction).toMatch(/SHORT/);
+    expect(instruction).toMatch(/Never invent facts/);
     expect(instruction).toMatch(/answer the question completely/);
     expect(instruction).not.toMatch(/\b\d+\s+words?\b/i);
     expect(classifyRequest('What is mitosis?', { preferredDetail: 'short' }).detailLevel).toBe('short');

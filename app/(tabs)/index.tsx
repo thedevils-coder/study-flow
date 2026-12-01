@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { BannerAdSlot } from '@/components/BannerAdSlot';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 
 import { Button } from '@/components/Button';
@@ -10,7 +9,7 @@ import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
-import { Screen } from '@/components/Screen';
+import { Screen, TAB_SCREEN_EDGES } from '@/components/Screen';
 import { StatCard } from '@/components/StatCard';
 import { TaskRow } from '@/components/TaskRow';
 import { formatDate, formatDuration, greetingFor, startOfDay } from '@/lib/dates';
@@ -34,7 +33,7 @@ export default function Home() {
   });
 
   return (
-    <Screen>
+    <Screen edges={TAB_SCREEN_EDGES}>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.hello, { color: colors.text }]}>
@@ -58,7 +57,7 @@ export default function Home() {
         <StatCard
           label="Current streak"
           value={`${progress.currentStreak}`}
-          hint={progress.currentStreak === 1 ? 'day' : 'days'}
+          hint={`Longest ${progress.longestStreak}`}
         />
         <StatCard label="Plan" value={displayPlanLabel(tier)} />
       </View>
@@ -103,7 +102,6 @@ export default function Home() {
       )}
 
       <Button label="View planner" variant="ghost" onPress={() => router.push('/(tabs)/plan')} />
-      <BannerAdSlot />
     </Screen>
   );
 }

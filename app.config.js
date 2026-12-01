@@ -40,6 +40,7 @@ module.exports = ({ config }) => {
           iosAppId,
         },
       ],
+      './plugins/withAndroidPlayCompatibility',
     ],
     runtimeVersion: {
       policy: 'appVersion',
