@@ -95,6 +95,7 @@ module.exports = ({ config }) => {
           iosAppId: ads.iosAppId || undefined,
         },
       ],
+      './plugins/withGoogleMobileAdsKotlinCompat',
       './plugins/withAndroidPlayCompatibility',
     ],
     runtimeVersion: {
