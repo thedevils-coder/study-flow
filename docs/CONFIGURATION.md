@@ -18,6 +18,7 @@ These are account actions, not application-code gaps.
 | IMAGE_API_URL | Edge Function secret (optional) | Defaults to OpenAI images API |
 | IMAGE_MODEL | Edge Function secret (optional) | Default `dall-e-3` |
 | RevenueCat public SDK keys | EAS secrets / `.env` | Test Store can stay; production products are separate. Production Android builds require `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY`. |
+| Google Play Billing Library 8.0.0+ | `react-native-purchases` 9.15.3 | Play Console requires Billing Library ≥ 8.0.0. This SDK version pulls `purchases-hybrid-common` 17.55.2 → `purchases-android` 9.29.0 → `com.android.billingclient:billing:8.0.0`. Do not add a Gradle `force` override. |
 | RevenueCat webhook secret | Edge Function secret | Deploy `revenuecat-webhook --no-verify-jwt` |
 | Google Play app + subscriptions | Play Console | Required before production IAP works. Basic is free; Pro is ₹299/month or ₹2,500/year. |
 | AdMob Android App ID | EAS production env `EXPO_PUBLIC_ADMOB_ANDROID_APP_ID` | Development/preview use Google test App IDs. |
