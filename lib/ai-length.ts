@@ -55,9 +55,19 @@ export function geminiMaxOutputTokens(detailLevel: DetailLevel, mode?: AiMode) {
   return 24576;
 }
 
-export function geminiThinkingLevel(detailLevel: DetailLevel): GeminiThinkingLevel {
-  if (detailLevel === 'short') return 'low';
-  return DEFAULT_GEMINI_THINKING_LEVEL;
+export function geminiThinkingLevel(detailLevel: DetailLevel, mode?: AiMode): GeminiThinkingLevel {
+  if (
+    detailLevel === 'detailed' ||
+    mode === 'detailed_answer' ||
+    mode === 'research' ||
+    mode === 'notes' ||
+    mode === 'pdf' ||
+    mode === 'file_analysis'
+  ) {
+    return 'medium';
+  }
+  if (detailLevel === 'short') return 'minimal';
+  return 'low';
 }
 
 /** Gemini 3.x generationConfig. Do not set temperature or stopSequences. */

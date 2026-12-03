@@ -27,10 +27,10 @@ import { LeoMessageBubble } from '@/components/LeoMessage';
 import { Screen } from '@/components/Screen';
 import { BRAND } from '@/constants/brand';
 import { classifyRequest } from '@/lib/ai-router';
-import { conversationForRetry, newMessageId } from '@/lib/ai-retry';
+import { canSendLeoMessage, conversationForRetry, newMessageId } from '@/lib/ai-retry';
 import type { AiAttachment, ChatMessage, DetailLevel } from '@/lib/ai-types';
 import { AccessError, ConfigurationError } from '@/lib/errors';
-import { userLeoError } from '@/lib/ai-errors';
+import { isAbortLikeError, userLeoError } from '@/lib/ai-errors';
 import { shouldApplyLeoResult } from '@/lib/leo-isolation';
 import { canUseKind } from '@/lib/entitlements';
 import { useAuth } from '@/providers/auth-provider';
@@ -73,6 +73,8 @@ export default function Leo() {
   const [statusLabel, setStatusLabel] = useState('');
   const ownerRef = useRef<string | null>(session?.id ?? null);
   const saveReady = useRef(false);
+  const sendingRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   const studyContext = useMemo(
     () => ({
@@ -84,6 +86,9 @@ export default function Leo() {
   );
 
   const clearLeoUi = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    sendingRef.current = false;
     setMessages([]);
     setAttachments([]);
     lastAttachments.current = [];
@@ -207,20 +212,26 @@ export default function Leo() {
   };
 
   const resetConversation = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    sendingRef.current = false;
     setMessages([]);
     setAttachments([]);
     lastAttachments.current = [];
     setConversationId(newMessageId());
     setPrompt('');
     setStatusLabel('');
+    setBusy(false);
   };
 
   const send = useCallback(
     async (text: string, historyOverride?: ChatMessage[], assistantId?: string) => {
       if (!session) return;
       const trimmed = text.trim();
-      if (!trimmed || busy) return;
+      if (!canSendLeoMessage({ prompt: trimmed, busy, sending: sendingRef.current })) return;
+      sendingRef.current = true;
       if (!canUseKind(tier, 'leo')) {
+        sendingRef.current = false;
         router.push('/subscription');
         return;
       }
@@ -254,6 +265,9 @@ export default function Leo() {
         error: route.loadingLabel,
       };
 
+      abortRef.current = null;
+      const controller = new AbortController();
+      abortRef.current = controller;
       setBusy(true);
       setStatusLabel(route.loadingLabel);
       setPrompt('');
@@ -272,12 +286,14 @@ export default function Leo() {
           detailLevel,
           conversationId,
           context: studyContext,
+          signal: controller.signal,
           onStatus: (label) => {
             if (!shouldApplyLeoResult(requestUserId, ownerRef.current)) return;
             setStatusLabel(label);
           },
           onDelta: (chunk) => {
             if (!shouldApplyLeoResult(requestUserId, ownerRef.current)) return;
+            setStatusLabel('');
             setMessages((current) =>
               current.map((item) =>
                 item.id === pendingId ? { ...item, content: `${item.content}${chunk}`, status: 'streaming', error: undefined } : item,
@@ -305,9 +321,10 @@ export default function Leo() {
               : item,
           ),
         );
-        await reloadAi();
+        void reloadAi();
       } catch (error) {
         if (!shouldApplyLeoResult(requestUserId, ownerRef.current)) return;
+        if (isAbortLikeError(error) && abortRef.current !== controller) return;
         const message = userLeoError(error);
         if (error instanceof AccessError) {
           Alert.alert('Leo', message, [
@@ -325,6 +342,8 @@ export default function Leo() {
           ),
         );
       } finally {
+        sendingRef.current = false;
+        if (abortRef.current === controller) abortRef.current = null;
         if (!shouldApplyLeoResult(requestUserId, ownerRef.current)) return;
         setBusy(false);
         setStatusLabel('');
@@ -382,7 +401,7 @@ export default function Leo() {
           )}
         />
 
-        {busy ? (
+        {busy && !messages.some((item) => item.status === 'streaming' && item.content) ? (
           <View style={styles.status}>
             <ActivityIndicator color={colors.accent} />
             <Text style={{ color: colors.secondaryText, flex: 1 }}>{statusLabel || 'Leo is thinking…'}</Text>

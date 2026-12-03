@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Privacy — Study Flow</title>
-  <meta name="description" content="Study Flow privacy information." />
+  <title>Privacy Policy — Study Flow</title>
+  <meta name="description" content="How Study Flow collects, uses, and shares information." />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -22,10 +22,54 @@
     </nav>
   </header>
   <main>
+    <h1>Privacy Policy</h1>
+    <p>Last updated 3 December 2026</p>
+    <p>This Privacy Policy explains what Study Flow collects when you use the Android app and the related website at <a href="https://getstudyflow.in">getstudyflow.in</a>. It is written from how the product actually works today. Study Flow is the name of this application. This policy does not invent a separate company, registered office, or governing law.</p>
 
-    <h1>Privacy</h1>
-    <p>Study Flow stores study data in your account: profile, tasks, focus sessions, goals, settings, achievements and AI history. We do not sell your study content. Authentication uses Supabase Auth. Transactional email is sent through Resend from auth.getstudyflow.in. You can delete your account from the app.</p>
-  
+    <h2>Account creation and authentication</h2>
+    <p>To use Study Flow you create an account with an email address and password, or you can sign in with Google. Authentication is handled by Supabase Auth. Password reset emails and other auth messages are sent through the email provider connected to that Auth project (currently Resend) from the domain auth.getstudyflow.in. We receive the email address you use to sign in, a display name if you provide one, and the identifiers Supabase needs to keep you signed in on this device.</p>
+
+    <h2>Email and account information</h2>
+    <p>Your email is used to sign you in, send password-recovery and verification messages, and reply when you contact support. You can add a profile photo, which is stored in Supabase Storage on your account. We do not ask for a phone number or a home address in the app.</p>
+
+    <h2>Study tasks, goals, focus sessions, and related data</h2>
+    <p>When you use Study Flow we store the study information you create: tasks and their times, goals and progress, focus-session history, notification and reminder preferences, theme preference, achievements derived from your activity, and AI Meter history. That data is tied to your account so it can follow you on another device after you sign in.</p>
+
+    <h2>Leo AI messages and third-party AI processing</h2>
+    <p>Leo is Study Flow’s in-app study assistant. When you send a message, attach a file or photo, or use AI Meter tools, the prompt, recent conversation context, optional study context such as task titles and weekly focus minutes, and any attachments you include are sent to the Study Flow ai-generate server function. That function calls a third-party AI provider — Google Gemini by default, or an OpenAI-compatible API if that server secret is configured — to generate a reply, quiz, notes, image, or PDF. Those providers process the content of the request in order to return a response. Study Flow stores successful generations in your account so you can reopen them in AI history. API keys for those providers stay on the server. They are not shipped in the app.</p>
+
+    <h2>Supabase authentication, database, and storage</h2>
+    <p>Study Flow uses Supabase for authentication, the Postgres database that holds your study records, and file storage for profile photos and AI artifacts such as generated images or PDFs. Your data is stored in that project under your user id. Study Flow does not operate a separate first-party database.</p>
+
+    <h2>Google AdMob advertising</h2>
+    <p>The free Basic plan shows Google AdMob banner ads and occasional interstitial ads. Google’s advertising SDK may collect device and advertising identifiers, approximate location, and interaction data according to Google’s own policies so it can serve and measure ads. Study Flow Pro removes those in-app ads. Study Flow does not use native ads. We do not sell your study notes or Leo chats to advertisers.</p>
+
+    <h2>Subscriptions and RevenueCat</h2>
+    <p>Pro is sold as an auto-renewing Google Play subscription. Play Billing processes the payment. Study Flow uses RevenueCat to check whether your Google Play account currently has the Pro entitlement, so the app can unlock Pro features and hide ads. RevenueCat and Google receive the subscription and app-account identifiers needed to restore purchases on this device. Study Flow does not see your full card number.</p>
+
+    <h2>What we collect and why</h2>
+    <p>We collect account details so you can sign in. We collect study data because that is the product — a planner, timer, and progress record. We collect Leo and AI Meter prompts so the assistant can answer and so your history can be shown again. We collect subscription state so Pro can be unlocked. Advertising identifiers are collected by AdMob on the Basic plan as described above. If you email support, we receive whatever you write in that message.</p>
+
+    <h2>How information is processed and shared</h2>
+    <p>Study Flow shares information with the service providers that make the app run: Supabase (auth, database, storage, and edge functions), Google Gemini and/or OpenAI (Leo and AI Meter), Google AdMob (ads on Basic), Google Play and RevenueCat (Pro subscriptions), and Resend via Supabase Auth (authentication email). Those providers process data on our behalf to provide their service. We do not sell your personal study content. We may disclose information if required to meet a lawful request we actually receive.</p>
+
+    <h2>Retention and account deletion</h2>
+    <p>Your study data stays in your account while the account exists. You can delete the account in Profile → Settings → Delete account. That request removes user-owned rows Study Flow stores (including tasks, goals, focus sessions, settings, achievements, AI generations, and subscription records in our database), your profile, and the authentication identity through the delete-account function. Deletion is not instant across every third-party backup or advertising log we do not control. If you cannot open the app, email support from the same address as the account and ask us to help.</p>
+
+    <h2>Your privacy controls</h2>
+    <p>You can update your profile photo, change reminder preferences, sign out, restore or cancel Pro in Google Play, and delete your account. You can stop using Leo or AI Meter at any time. You can contact us to ask what is in your account or to request deletion if the in-app control is unavailable.</p>
+
+    <h2>Security</h2>
+    <p>Study Flow uses HTTPS, Supabase Auth with a stored session on the device, and server-side AI keys. We take ordinary care with the project, but no mobile app can promise that data will never be accessed without authorization. Do not share your password, one-time codes, or payment details with anyone claiming to represent Study Flow.</p>
+
+    <h2>Children</h2>
+    <p>Study Flow is a student productivity app. It is not directed at children under 13, and we do not knowingly collect personal information from children under 13. If you believe a child under 13 has created an account, email support and we will delete it.</p>
+
+    <h2>Updates to this policy</h2>
+    <p>We may update this policy when the product changes. The latest version is the one in the app and on this page.</p>
+
+    <h2>Contact</h2>
+    <p>Questions about privacy: <a href="mailto:getstudyflow.support@gmail.com?subject=Study%20Flow%20Support">getstudyflow.support@gmail.com</a>. We never ask for your password, API keys, card CVV, or UPI PIN.</p>
   </main>
   <footer>
     <p><a href="./contact.html">Contact</a> · <a href="./privacy.html">Privacy</a> · <a href="./terms.html">Terms</a> · <a href="./subscription-terms.html">Subscription terms</a> · <a href="./account-deletion.html">Account deletion</a></p>

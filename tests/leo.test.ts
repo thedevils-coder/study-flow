@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { sanitizeArtifacts } from '@/lib/ai-artifacts';
 import { configuredSecret, DEFAULT_GEMINI_CHAT_MODEL, fallbackGeminiChatModel, extractGeminiText, extractGeminiTextFromStreamBody, formatGeminiProviderError, resolveGeminiChatModel, selectResearchProvider, selectTextChatProvider, SHUT_DOWN_GEMINI_CHAT_MODELS, summarizeGeminiError } from '@/lib/ai-provider';
 import { packConversation } from '@/lib/ai-context';
-import { DEFAULT_GEMINI_THINKING_LEVEL, geminiGenerationConfig, geminiMaxOutputTokens, geminiThinkingLevel, lengthInstruction } from '@/lib/ai-length';
+import { geminiGenerationConfig, geminiMaxOutputTokens, geminiThinkingLevel, lengthInstruction } from '@/lib/ai-length';
 import { errorFromAiFailure } from '@/lib/ai-errors';
 import { classifyRequest, detectDetailLevel, isFollowUp, isTopicChange } from '@/lib/ai-router';
-import { conversationForRetry } from '@/lib/ai-retry';
+import { canSendLeoMessage, conversationForRetry } from '@/lib/ai-retry';
 import { sanitizeSources, sourcesFromGrounding } from '@/lib/ai-sources';
-import { parseSseBuffer, sseDeltaText } from '@/lib/ai-sse';
+import { applySseEvents, parseSseBuffer, sseDeltaText } from '@/lib/ai-sse';
+import { isAbortLikeError, userLeoError } from '@/lib/ai-errors';
 import type { ChatMessage } from '@/lib/ai-types';
 import { remainingAllowance, shouldCountUsage, summarizeDailyUsage } from '@/lib/ai-usage';
 import { AccessError, ConfigurationError } from '@/lib/errors';
@@ -218,6 +219,38 @@ describe('artifacts, retry, streaming, and failures', () => {
     expect(parsed.events[1]?.event).toBe('done');
   });
 
+  it('applies streamed deltas in order and stops cleanly on error', () => {
+    const parsed = parseSseBuffer(
+      'event: delta\ndata: {"text":"One "}\n\nevent: delta\ndata: {"text":"two"}\n\nevent: error\ndata: {"error":"network"}\n\n',
+    );
+    let text = '';
+    let failed = '';
+    applySseEvents(parsed.events, {
+      onDelta: (chunk) => {
+        text += chunk;
+      },
+      onError: (data) => {
+        failed = String(data.error || '');
+      },
+    });
+    expect(text).toBe('One two');
+    expect(failed).toBe('network');
+  });
+
+  it('blocks duplicate Leo submissions while a request is in flight', () => {
+    expect(canSendLeoMessage({ prompt: 'Explain mitosis', busy: false, sending: false })).toBe(true);
+    expect(canSendLeoMessage({ prompt: 'Explain mitosis', busy: true, sending: false })).toBe(false);
+    expect(canSendLeoMessage({ prompt: 'Explain mitosis', busy: false, sending: true })).toBe(false);
+    expect(canSendLeoMessage({ prompt: '   ', busy: false, sending: false })).toBe(false);
+  });
+
+  it('maps interrupted streams to a clear retry message', () => {
+    const aborted = new Error('Aborted');
+    aborted.name = 'AbortError';
+    expect(isAbortLikeError(aborted)).toBe(true);
+    expect(userLeoError(aborted)).toMatch(/interrupted/i);
+  });
+
   it('maps provider, search, image, PDF, network, and subscription errors', async () => {
     expect(errorFromAiFailure({ httpStatus: 502, code: 'provider_error', message: 'The AI provider could not complete that request.' })).toBeInstanceOf(
       Error,
@@ -363,7 +396,7 @@ describe('Leo response length modes', () => {
     expect(classifyRequest('What is mitosis?', { preferredDetail: 'short' }).mode).toBe('fast_answer');
     expect(classifyRequest('What is mitosis?', { preferredDetail: 'short' }).systemDirective).toBe(instruction);
     expect(geminiMaxOutputTokens('short')).toBe(12288);
-    expect(geminiThinkingLevel('short')).toBe('low');
+    expect(geminiThinkingLevel('short')).toBe('minimal');
   });
 
   it('instructs Balanced mode to give a normal study-assistant answer', () => {
@@ -376,8 +409,8 @@ describe('Leo response length modes', () => {
     expect(classifyRequest('What is mitosis?', { preferredDetail: 'balanced' }).mode).toBe('fast_answer');
     expect(classifyRequest('What is mitosis?', { preferredDetail: 'balanced' }).systemDirective).toBe(instruction);
     expect(geminiMaxOutputTokens('balanced')).toBe(24576);
-    expect(geminiThinkingLevel('balanced')).toBe(DEFAULT_GEMINI_THINKING_LEVEL);
-    expect(geminiThinkingLevel('balanced')).toBe('medium');
+    expect(geminiThinkingLevel('balanced')).toBe('low');
+    expect(geminiThinkingLevel('balanced', 'fast_answer')).toBe('low');
   });
 
   it('instructs Detailed mode to write a thorough answer instead of a summary', () => {
@@ -394,6 +427,7 @@ describe('Leo response length modes', () => {
     expect(geminiMaxOutputTokens('balanced', 'detailed_answer')).toBe(49152);
     expect(geminiMaxOutputTokens('balanced', 'pdf')).toBe(49152);
     expect(geminiThinkingLevel('detailed')).toBe('medium');
+    expect(geminiThinkingLevel('balanced', 'research')).toBe('medium');
   });
 
   it('treats explicit Gǣexplain in detailGǥ language as Detailed even if Short is selected', () => {

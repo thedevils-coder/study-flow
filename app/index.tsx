@@ -5,7 +5,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
 export default function Index() {
-  const { session, ready } = useAuth();
+  const { session, ready, passwordRecovery } = useAuth();
   const { colors } = useTheme();
 
   if (!ready) {
@@ -14,6 +14,10 @@ export default function Index() {
         <ActivityIndicator color={colors.accent} />
       </View>
     );
+  }
+
+  if (passwordRecovery) {
+    return <Redirect href="/reset-password" />;
   }
 
   return <Redirect href={session ? '/(tabs)' : '/(auth)/welcome'} />;

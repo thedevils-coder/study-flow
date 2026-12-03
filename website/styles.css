@@ -12,6 +12,7 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 nav { display: flex; gap: 14px; flex-wrap: wrap; }
 a { color: var(--purple); font-weight: 700; text-decoration: none; }
 h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.1; }
+h2 { font-size: 1.2rem; margin: 1.6rem 0 0.4rem; }
 .tag { letter-spacing: .14em; font-size: .75rem; font-weight: 800; color: var(--purple); }
 .hero { background: var(--soft); border-radius: 28px; padding: 40px 28px; }
 .cta { display: inline-block; background: var(--purple); color: #fff; padding: 14px 20px; border-radius: 999px; margin: 12px 8px 0 0; }

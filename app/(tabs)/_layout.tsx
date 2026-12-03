@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { PlatformPressable } from '@react-navigation/elements';
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
 function FocusTabIcon() {
@@ -16,9 +17,14 @@ function FocusTabIcon() {
 }
 
 export default function TabsLayout() {
+  const { passwordRecovery } = useAuth();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 8);
+
+  if (passwordRecovery) {
+    return <Redirect href="/reset-password" />;
+  }
 
   return (
     <Tabs

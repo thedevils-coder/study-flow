@@ -34,3 +34,7 @@ export function conversationForRetry(messages: ChatMessage[]) {
 export function newMessageId() {
   return `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
+
+export function canSendLeoMessage(input: { prompt: string; busy: boolean; sending: boolean }) {
+  return Boolean(input.prompt.trim()) && !input.busy && !input.sending;
+}

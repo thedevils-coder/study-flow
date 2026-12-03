@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import { router } from 'expo-router';
 
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { userFacingError } from '@/lib/errors';
+import { isPasswordResetUnknownUserError, validateEmailAddress } from '@/lib/validation';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
@@ -14,38 +16,63 @@ export default function Recover() {
   const { colors } = useTheme();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState('');
 
   const submit = async () => {
-    if (!email.trim()) {
-      Alert.alert('Reset password', 'Enter the email for your account.');
+    const valid = validateEmailAddress(email);
+    if (!valid.ok) {
+      setError(valid.error);
       return;
     }
+    setError('');
     setLoading(true);
     try {
-      await resetPassword(email);
-      Alert.alert('Check your email', 'If an account exists, a reset link is on its way.');
-    } catch (error) {
-      Alert.alert('Reset password', userFacingError(error, 'Unable to send a reset email.'));
+      await resetPassword(valid.email);
+      setSent(true);
+    } catch (caught) {
+      if (isPasswordResetUnknownUserError(caught)) {
+        setSent(true);
+      } else {
+        setError(userFacingError(caught, 'Unable to send a reset email. Check your connection and try again.'));
+      }
     } finally {
       setLoading(false);
     }
   };
 
+  if (sent) {
+    return (
+      <Screen>
+        <ScreenHeader title="Check your email" back />
+        <Text style={[styles.copy, { color: colors.secondaryText }]}>
+          If an account exists for that address, we sent a password reset link. Check your inbox and your spam folder.
+          Open the link on this Android device to choose a new password.
+        </Text>
+        <Button label="Back to sign in" onPress={() => router.replace('/(auth)/sign-in')} />
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <ScreenHeader title="Reset password" back />
       <Text style={[styles.copy, { color: colors.secondaryText }]}>
-        We’ll send a reset link to your email. Open it on this device to continue.
+        Enter the email you used to register. We’ll send a reset link if an account exists for that address.
       </Text>
       <Input
         label="Email"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={(value) => {
+          setEmail(value);
+          if (error) setError('');
+        }}
         autoCapitalize="none"
         keyboardType="email-address"
         placeholder="you@email.com"
+        error={error}
       />
-      <Button label="Send reset link" onPress={submit} loading={loading} disabled={!configured} />
+      <Button label="Send reset link" onPress={() => void submit()} loading={loading} disabled={!configured} />
     </Screen>
   );
 }

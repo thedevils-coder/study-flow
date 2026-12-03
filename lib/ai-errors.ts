@@ -28,8 +28,17 @@ export function errorFromAiFailure(input: { httpStatus?: number; code?: string; 
   return new Error(message);
 }
 
+export function isAbortLikeError(error: unknown) {
+  if (!error || typeof error !== 'object') return false;
+  const value = error as { name?: string; message?: string };
+  return value.name === 'AbortError' || /aborted|aborterror/i.test(value.message || '');
+}
+
 export function userLeoError(error: unknown) {
   if (error instanceof AccessError || error instanceof ConfigurationError) return error.message;
+  if (isAbortLikeError(error)) {
+    return "Leo's response was interrupted. Please try again.";
+  }
   if (error instanceof TypeError && /network|fetch|failed/i.test(error.message)) {
     return "Leo couldn't complete that request. Please try again.";
   }

@@ -27,6 +27,18 @@ export function extractAccessTokenFromUrl(url: string | null | undefined): strin
   return extractAuthQuery(url).get('access_token')?.trim() || null;
 }
 
+export function extractAuthTypeFromUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const type = (extractAuthQuery(url).get('type') || extractAuthHash(url).get('type') || '').trim().toLowerCase();
+  return type || null;
+}
+
+export function isPasswordRecoveryUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  if (extractAuthTypeFromUrl(url) === 'recovery') return true;
+  return /reset-password|update-password/i.test(url) && isAuthCallbackUrl(url);
+}
+
 export function isAuthCallbackUrl(url: string | null | undefined): boolean {
   return Boolean(extractAuthCodeFromUrl(url) || extractAccessTokenFromUrl(url));
 }

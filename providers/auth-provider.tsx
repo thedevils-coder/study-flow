@@ -1,8 +1,9 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import * as Linking from 'expo-linking';
 
 import { getTier } from '@/lib/entitlements';
-import { isAuthCallbackUrl } from '@/lib/auth-callback';
+import { isAuthCallbackUrl, isPasswordRecoveryUrl } from '@/lib/auth-callback';
 import { isSupabaseConfigured } from '@/lib/config';
 import { authService } from '@/services/auth';
 import { hydrateProfile } from '@/services/profile';
@@ -18,16 +19,20 @@ import { applyTesterDemoAccess, isTesterBuildEnabled, isTesterEmail } from '@/li
 import { leoSessionStore } from '@/services/leo-session';
 import type { ProductId, SubscriptionTier, UserSession } from '@/types';
 
+const PASSWORD_RECOVERY_KEY = 'studyflow.password-recovery';
+
 type AuthContextValue = {
   session: UserSession | null;
   ready: boolean;
   configured: boolean;
   tier: SubscriptionTier;
+  passwordRecovery: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, name: string) => Promise<{ needsVerification: boolean }>;
   signInTester: () => Promise<void>;
   signInWithGoogle: () => Promise<{ cancelled: boolean }>;
   resetPassword: (email: string) => Promise<void>;
+  updatePassword: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -42,8 +47,18 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<UserSession | null>(null);
   const [ready, setReady] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const establishing = useRef(false);
   const handledUrls = useRef(new Set<string>());
+
+  const markPasswordRecovery = useCallback(async (active: boolean) => {
+    setPasswordRecovery(active);
+    if (active) {
+      await AsyncStorage.setItem(PASSWORD_RECOVERY_KEY, '1');
+      return;
+    }
+    await AsyncStorage.removeItem(PASSWORD_RECOVERY_KEY);
+  }, []);
 
   const applySubscription = useCallback((snapshot: SubscriptionSnapshot) => {
     setSession((current) => (current ? applyTesterDemoAccess({ ...current, ...snapshot }) : current));
@@ -78,6 +93,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const fromUrl = async (url: string) => {
       if (!isAuthCallbackUrl(url) || handledUrls.current.has(url)) return;
       handledUrls.current.add(url);
+      if (isPasswordRecoveryUrl(url)) {
+        await markPasswordRecovery(true);
+      }
       const signedIn = await authService.completeAuthCallback(url);
       if (signedIn && live) await establish(signedIn);
     };
@@ -85,6 +103,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     authService
       .restore()
       .then(async (current) => {
+        const pending = await AsyncStorage.getItem(PASSWORD_RECOVERY_KEY);
+        if (pending && live) setPasswordRecovery(true);
         if (current && live) await establish(current);
         const initial = await Linking.getInitialURL();
         if (initial) await fromUrl(initial);
@@ -99,7 +119,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!next || event === 'SIGNED_OUT') {
         void leoSessionStore.clearShared();
         setSession(null);
+        if (event === 'SIGNED_OUT') void markPasswordRecovery(false);
         return;
+      }
+      if (event === 'PASSWORD_RECOVERY') {
+        void markPasswordRecovery(true);
       }
       if (!establishing.current) {
         void establish(next);
@@ -111,7 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       linking.remove();
       authSub.data.subscription.unsubscribe();
     };
-  }, [establish]);
+  }, [establish, markPasswordRecovery]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -119,15 +143,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ready,
       configured: isSupabaseConfigured,
       tier: getTier(session),
+      passwordRecovery,
       applySubscription,
 
       async signIn(email, password) {
         const next = await authService.signInWithPassword(email.trim(), password);
+        await markPasswordRecovery(false);
         if (next) await establish(next);
       },
 
       async signInTester() {
         const next = await testerService.signIn();
+        await markPasswordRecovery(false);
         try {
           await testerService.ensureSeeded(next);
         } catch (error) {
@@ -139,13 +166,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       async signUp(email, password, name) {
         const result = await authService.signUpWithPassword(email.trim(), password, name);
-        if (result.session) await establish(result.session);
+        if (result.session) {
+          await markPasswordRecovery(false);
+          await establish(result.session);
+        }
         return { needsVerification: result.needsVerification };
       },
 
       async signInWithGoogle() {
         const result = await authService.signInWithGoogle();
-        if (result.session) await establish(result.session);
+        if (result.session) {
+          await markPasswordRecovery(false);
+          await establish(result.session);
+        }
         return { cancelled: result.cancelled };
       },
 
@@ -153,15 +186,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await authService.resetPassword(email.trim());
       },
 
+      async updatePassword(password) {
+        await authService.updatePassword(password);
+      },
+
       async signOut() {
         await authService.signOut();
         await leoSessionStore.clearShared();
+        await markPasswordRecovery(false);
         setSession(null);
       },
 
       async deleteAccount() {
         await authService.deleteAccount();
         await leoSessionStore.clearShared();
+        await markPasswordRecovery(false);
         setSession(null);
       },
 
@@ -184,7 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         applySubscription(await restorePurchases());
       },
     }),
-    [session, ready, establish, applySubscription],
+    [session, ready, passwordRecovery, establish, applySubscription, markPasswordRecovery],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -4,7 +4,7 @@ export const BRAND = {
   assistant: 'Leo',
   tagline: 'BUILT FOR DREAMERS. MADE FOR ACHIEVERS.',
   website: 'https://getstudyflow.in',
-  supportEmail: 'hello@getstudyflow.in',
+  supportEmail: 'getstudyflow.support@gmail.com',
   authEmailDomain: 'auth.getstudyflow.in',
   androidPackage: 'com.prabhjotkaur.studyflow',
   scheme: 'studyflow',

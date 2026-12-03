@@ -1,43 +1,90 @@
 import { useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Text } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { BRAND } from '@/constants/brand';
+import {
+  PRIVACY_LAST_UPDATED,
+  PRIVACY_SECTIONS,
+  SUPPORT_SECTIONS,
+  TERMS_LAST_UPDATED,
+  TERMS_SECTIONS,
+  type LegalSection,
+} from '@/lib/legal-copy';
+import { supportMailto } from '@/lib/support';
 import { useTheme } from '@/providers/theme-provider';
 
-const docs = {
+const docs: Record<
+  string,
+  { title: string; updated?: string; sections: LegalSection[] }
+> = {
   privacy: {
-    title: 'Privacy',
-    body: `Study Flow stores your study data in your Supabase account. Tasks, focus sessions, goals, settings and AI history belong to you. We do not sell your study content. Account deletion removes user-owned data and the authentication identity where supported. Official site: ${BRAND.website}`,
+    title: 'Privacy Policy',
+    updated: PRIVACY_LAST_UPDATED,
+    sections: PRIVACY_SECTIONS,
   },
   terms: {
-    title: 'Terms',
-    body: `Study Flow is a student productivity app. Subscriptions for the Android app are sold through Google Play Billing. Prices shown in-app are display defaults; the store price is authoritative. Do not share passwords or payment credentials with anyone claiming to represent Study Flow.`,
+    title: 'Terms & Conditions',
+    updated: TERMS_LAST_UPDATED,
+    sections: TERMS_SECTIONS,
   },
   subscription: {
     title: 'Subscription terms',
-    body: `Basic is free forever (₹0) with 20 AI generations per day, Leo, and ads. Pro is ₹299/month or ₹2,500/year with 80 AI generations per day and no ads. Cancel or change Pro in Google Play. Restoring purchases uses the store account on this device.`,
+    sections: [
+      {
+        heading: 'Plans',
+        body: 'Basic is free forever (₹0) with 20 AI generations per day, Leo, and ads. Pro is ₹299/month or ₹2,500/year with 80 AI generations per day and no ads. Prices shown here are display defaults; Google Play’s listing is authoritative.',
+      },
+      {
+        heading: 'Manage Pro',
+        body: 'Cancel, change, or restore Pro in Google Play. Restoring purchases uses the store account on this device.',
+      },
+      {
+        heading: 'Support',
+        body: `Questions about billing: ${BRAND.supportEmail}. We never ask for card CVV, UPI PIN, or your Play password.`,
+      },
+    ],
   },
   support: {
     title: 'Support',
-    body: `Email ${BRAND.supportEmail} or visit ${BRAND.website}/contact.html. Include the email on your Study Flow account. We never ask for API keys, CVV, UPI PIN, or passwords.`,
+    sections: SUPPORT_SECTIONS,
   },
-} as const;
+};
 
 export default function Legal() {
   const { doc } = useLocalSearchParams<{ doc?: string }>();
   const { colors } = useTheme();
-  const selected = docs[(doc as keyof typeof docs) || 'privacy'] ?? docs.privacy;
+  const selected = docs[doc || 'privacy'] ?? docs.privacy;
 
   return (
     <Screen>
       <ScreenHeader title={selected.title} back />
-      <Text style={[styles.body, { color: colors.text }]}>{selected.body}</Text>
+      {selected.updated ? (
+        <Text style={[styles.updated, { color: colors.mutedText }]}>Last updated {selected.updated}</Text>
+      ) : null}
+      {selected.sections.map((section) => (
+        <Text key={section.heading} style={[styles.body, { color: colors.text }]}>
+          <Text style={[styles.heading, { color: colors.text }]}>{section.heading}{'\n'}</Text>
+          {section.body}
+        </Text>
+      ))}
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`Email ${BRAND.supportEmail}`}
+        onPress={() => void Linking.openURL(supportMailto())}
+        style={styles.email}
+      >
+        <Text style={[styles.link, { color: colors.accent }]}>{BRAND.supportEmail}</Text>
+      </Pressable>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { fontSize: 16, lineHeight: 24 },
+  updated: { fontSize: 13, marginBottom: 16 },
+  heading: { fontSize: 17, fontWeight: '800', lineHeight: 24 },
+  body: { fontSize: 16, lineHeight: 24, marginBottom: 18 },
+  email: { minHeight: 44, justifyContent: 'center', marginBottom: 24 },
+  link: { fontWeight: '800', fontSize: 16 },
 });

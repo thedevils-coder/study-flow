@@ -1,3 +1,39 @@
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const MIN_PASSWORD_LENGTH = 8;
+
+export function isValidEmail(email: string) {
+  return EMAIL_RE.test(email.trim());
+}
+
+export function validateEmailAddress(email: string) {
+  const trimmed = email.trim();
+  if (!trimmed) {
+    return { ok: false as const, error: 'Enter the email for your account.' };
+  }
+  if (!isValidEmail(trimmed)) {
+    return { ok: false as const, error: 'Enter a valid email address.' };
+  }
+  return { ok: true as const, email: trimmed };
+}
+
+export function validateNewPassword(password: string, confirmation: string) {
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return {
+      ok: false as const,
+      error: `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`,
+    };
+  }
+  if (password !== confirmation) {
+    return { ok: false as const, error: 'The passwords do not match.' };
+  }
+  return { ok: true as const, password };
+}
+
+export function isPasswordResetUnknownUserError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  return /user not found|unable to (find|locate)|email not found|does not exist/i.test(message);
+}
+
 export function validateTaskTitle(title: string) {
   const trimmed = title.trim();
   if (!trimmed) {
