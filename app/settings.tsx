@@ -9,6 +9,7 @@ import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { BRAND } from '@/constants/brand';
 import { userFacingError } from '@/lib/errors';
+import { supportMailto } from '@/lib/support';
 import { useAuth } from '@/providers/auth-provider';
 import { useStudy } from '@/providers/study-provider';
 import { useTheme } from '@/providers/theme-provider';
@@ -113,9 +114,14 @@ export default function Settings() {
         <View style={{ paddingHorizontal: 16 }}>
           <ListRow icon="card-outline" label="Subscription" onPress={() => router.push('/subscription')} />
           <ListRow icon="people-outline" label="Invite friends" onPress={() => void inviteFriends()} />
-          <ListRow icon="lock-closed-outline" label="Privacy" onPress={() => router.push({ pathname: '/legal', params: { doc: 'privacy' } })} />
-          <ListRow icon="document-text-outline" label="Terms" onPress={() => router.push({ pathname: '/legal', params: { doc: 'terms' } })} />
-          <ListRow icon="help-circle-outline" label="Support" onPress={() => Linking.openURL(`mailto:${BRAND.supportEmail}`)} />
+          <ListRow icon="lock-closed-outline" label="Privacy Policy" onPress={() => router.push({ pathname: '/legal', params: { doc: 'privacy' } })} />
+          <ListRow icon="document-text-outline" label="Terms & Conditions" onPress={() => router.push({ pathname: '/legal', params: { doc: 'terms' } })} />
+          <ListRow
+            icon="help-circle-outline"
+            label="Support"
+            value={BRAND.supportEmail}
+            onPress={() => void Linking.openURL(supportMailto())}
+          />
           <ListRow
             icon="log-out-outline"
             label="Sign out"

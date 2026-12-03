@@ -2,12 +2,12 @@ import { AccessError, ConfigurationError, isMissingRelationError } from '@/lib/e
 import { generationBelongsToUser } from '@/lib/leo-isolation';
 import { sanitizeArtifacts } from '@/lib/ai-artifacts';
 import { packConversation } from '@/lib/ai-context';
-import { errorFromAiFailure } from '@/lib/ai-errors';
+import { errorFromAiFailure, isAbortLikeError } from '@/lib/ai-errors';
 import { formatGeminiProviderError } from '@/lib/ai-provider';
 import { parseFunctionsInvokeFailure } from '@/lib/functions-error';
 import { canUseKind, dailyAiLimit, getTier } from '@/lib/entitlements';
 import { sanitizeSources } from '@/lib/ai-sources';
-import { parseSseBuffer, sseDeltaText } from '@/lib/ai-sse';
+import { applySseEvents, parseSseBuffer } from '@/lib/ai-sse';
 import { startOfUtcDay } from '@/lib/ai-usage';
 import { publicConfig } from '@/lib/config';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
@@ -93,11 +93,21 @@ async function throwInvokeError(error: unknown, data: unknown): Promise<never> {
   throw errorFromAiFailure(parsed);
 }
 
+export const LEO_REQUEST_TIMEOUT_MS = 90_000;
+
+function throwIfAborted(signal?: AbortSignal) {
+  if (!signal?.aborted) return;
+  const error = new Error("Leo's response was interrupted. Please try again.");
+  error.name = 'AbortError';
+  throw error;
+}
+
 async function readSse(
   response: Response,
   handlers: {
     onDelta?: (text: string) => void;
     onStatus?: (label: string) => void;
+    signal?: AbortSignal;
   },
 ): Promise<GenerateSuccess> {
   const failFromPayload = (data: Record<string, unknown>, status?: number): never => {
@@ -116,27 +126,22 @@ async function readSse(
     });
   };
 
-  const consumeEvents = (events: ReturnType<typeof parseSseBuffer>['events'], acc: { done: GenerateSuccess | null }) => {
-    for (const event of events) {
-      if (event.event === 'delta') {
-        const text = sseDeltaText(event.data);
-        if (text) handlers.onDelta?.(text);
-      } else if (event.event === 'status' && typeof event.data.label === 'string') {
-        handlers.onStatus?.(event.data.label);
-      } else if (event.event === 'error') {
-        failFromPayload(event.data, response.status);
-      } else if (event.event === 'done') {
-        acc.done = asSuccess(event.data);
-      }
-    }
+  const acc = { done: null as GenerateSuccess | null };
+  const consumeEvents = (events: ReturnType<typeof parseSseBuffer>['events']) => {
+    applySseEvents(events, {
+      onDelta: handlers.onDelta,
+      onStatus: handlers.onStatus,
+      onError: (data) => failFromPayload(data, response.status),
+      onDone: (data) => {
+        acc.done = asSuccess(data);
+      },
+    });
   };
 
-  const acc = { done: null as GenerateSuccess | null };
   const body = response.body;
   if (!body) {
     const text = await response.text();
-    const parsed = parseSseBuffer(`${text}\n\n`);
-    consumeEvents(parsed.events, acc);
+    consumeEvents(parseSseBuffer(`${text}\n\n`).events);
     if (acc.done) return acc.done;
     throw errorFromAiFailure({
       httpStatus: response.status,
@@ -147,21 +152,52 @@ async function readSse(
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const parsed = parseSseBuffer(buffer);
-    buffer = parsed.rest;
-    consumeEvents(parsed.events, acc);
-  }
-  if (buffer.trim()) {
-    consumeEvents(parseSseBuffer(`${buffer}\n\n`).events, acc);
+  try {
+    while (true) {
+      throwIfAborted(handlers.signal);
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parsed = parseSseBuffer(buffer);
+      buffer = parsed.rest;
+      consumeEvents(parsed.events);
+    }
+    if (buffer.trim()) {
+      consumeEvents(parseSseBuffer(`${buffer}\n\n`).events);
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
   }
   if (!acc.done) {
+    throwIfAborted(handlers.signal);
     throw new Error("Leo couldn't complete that request. Please try again.");
   }
   return acc.done;
+}
+
+function withTimeoutSignal(external?: AbortSignal, timeoutMs = LEO_REQUEST_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    const error = new Error("Leo took too long to respond. Please try again.");
+    error.name = 'AbortError';
+    controller.abort(error);
+  }, timeoutMs);
+  const onAbort = () => controller.abort(external?.reason);
+  if (external) {
+    if (external.aborted) {
+      controller.abort(external.reason);
+    } else {
+      external.addEventListener('abort', onAbort, { once: true });
+    }
+  }
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      external?.removeEventListener('abort', onAbort);
+    },
+  };
 }
 
 export const aiService = {
@@ -298,6 +334,7 @@ export const aiService = {
     detailLevel?: DetailLevel;
     conversationId?: string;
     context?: Record<string, unknown>;
+    signal?: AbortSignal;
     onDelta?: (text: string) => void;
     onStatus?: (label: string) => void;
   }): Promise<GenerateSuccess> {
@@ -327,29 +364,56 @@ export const aiService = {
       stream: true,
     };
 
-    let response: Response;
+    const timeout = withTimeoutSignal(input.signal);
     try {
-      response = await fetch(`${publicConfig.supabaseUrl}/functions/v1/ai-generate`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          apikey: publicConfig.supabasePublishableKey,
-          'Content-Type': 'application/json',
-          Accept: 'text/event-stream',
-        },
-        body: JSON.stringify(body),
-      });
-    } catch (error) {
-      if (error instanceof TypeError) {
-        throw new Error("Leo couldn't complete that request. Please try again.");
+      let response: Response;
+      try {
+        response = await fetch(`${publicConfig.supabaseUrl}/functions/v1/ai-generate`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            apikey: publicConfig.supabasePublishableKey,
+            'Content-Type': 'application/json',
+            Accept: 'text/event-stream',
+          },
+          body: JSON.stringify(body),
+          signal: timeout.signal,
+        });
+      } catch (error) {
+        if (isAbortLikeError(error)) {
+          const aborted = new Error(
+            input.signal?.aborted
+              ? "Leo's response was interrupted. Please try again."
+              : 'Leo took too long to respond. Please try again.',
+          );
+          aborted.name = 'AbortError';
+          throw aborted;
+        }
+        if (error instanceof TypeError) {
+          throw new Error("Leo couldn't complete that request. Please try again.");
+        }
+        throw error;
       }
-      throw error;
-    }
 
-    const contentType = response.headers.get('content-type') || '';
-    if (!contentType.includes('text/event-stream')) {
-      const data = await response.json().catch(() => ({ error: 'Unable to generate a response.' }));
-      if (!response.ok || data?.success === false || data?.error) {
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('text/event-stream')) {
+        const data = await response.json().catch(() => ({ error: 'Unable to generate a response.' }));
+        if (!response.ok || data?.success === false || data?.error) {
+          const details = data?.details && typeof data.details === 'object' ? (data.details as Record<string, unknown>) : null;
+          throw errorFromAiFailure({
+            httpStatus: response.status,
+            code: typeof data?.code === 'string' ? data.code : undefined,
+            message: formatGeminiProviderError(String(data?.error || data?.message || "Leo couldn't complete that request. Please try again."), {
+              httpStatus: typeof details?.httpStatus === 'number' ? details.httpStatus : response.status,
+              message: typeof details?.message === 'string' ? details.message : undefined,
+            }),
+          });
+        }
+        return asSuccess(data as Record<string, unknown>);
+      }
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({ error: "Leo couldn't complete that request. Please try again." }));
         const details = data?.details && typeof data.details === 'object' ? (data.details as Record<string, unknown>) : null;
         throw errorFromAiFailure({
           httpStatus: response.status,
@@ -360,23 +424,15 @@ export const aiService = {
           }),
         });
       }
-      return asSuccess(data as Record<string, unknown>);
-    }
 
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({ error: "Leo couldn't complete that request. Please try again." }));
-      const details = data?.details && typeof data.details === 'object' ? (data.details as Record<string, unknown>) : null;
-      throw errorFromAiFailure({
-        httpStatus: response.status,
-        code: typeof data?.code === 'string' ? data.code : undefined,
-        message: formatGeminiProviderError(String(data?.error || data?.message || "Leo couldn't complete that request. Please try again."), {
-          httpStatus: typeof details?.httpStatus === 'number' ? details.httpStatus : response.status,
-          message: typeof details?.message === 'string' ? details.message : undefined,
-        }),
+      return await readSse(response, {
+        onDelta: input.onDelta,
+        onStatus: input.onStatus,
+        signal: timeout.signal,
       });
+    } finally {
+      timeout.cleanup();
     }
-
-    return readSse(response, { onDelta: input.onDelta, onStatus: input.onStatus });
   },
 
   dailyLimit: dailyAiLimit,

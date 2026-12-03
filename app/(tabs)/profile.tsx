@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { ListRow } from '@/components/ListRow';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { Screen, TAB_SCREEN_EDGES } from '@/components/Screen';
+import { BRAND } from '@/constants/brand';
 import { displayPlanLabel } from '@/lib/entitlements';
+import { supportMailto } from '@/lib/support';
 import { useAuth } from '@/providers/auth-provider';
 import { useStudy } from '@/providers/study-provider';
 import { useTheme } from '@/providers/theme-provider';
@@ -50,6 +52,14 @@ export default function Profile() {
             onPress={() => router.push('/subscription')}
           />
           <ListRow icon="people-outline" label="Invite friends" onPress={() => void inviteFriends()} />
+          <ListRow icon="lock-closed-outline" label="Privacy Policy" onPress={() => router.push({ pathname: '/legal', params: { doc: 'privacy' } })} />
+          <ListRow icon="document-text-outline" label="Terms & Conditions" onPress={() => router.push({ pathname: '/legal', params: { doc: 'terms' } })} />
+          <ListRow
+            icon="help-circle-outline"
+            label="Support"
+            value={BRAND.supportEmail}
+            onPress={() => void Linking.openURL(supportMailto())}
+          />
           <ListRow icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
           {session?.role === 'admin' ? (
             <ListRow icon="shield-checkmark-outline" label="Admin" onPress={() => router.push('/admin')} />

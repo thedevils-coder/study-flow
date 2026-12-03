@@ -68,12 +68,17 @@ export default function SignIn() {
         secureTextEntry
         placeholder="Password"
       />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Forgot password?"
+        onPress={() => router.push('/(auth)/recover')}
+        style={styles.forgot}
+      >
+        <Text style={[styles.link, { color: colors.accent }]}>Forgot password?</Text>
+      </Pressable>
       <Button label="Sign in" onPress={submit} loading={loading} disabled={!configured} />
       <View style={{ height: 12 }} />
       <Button label="Continue with Google" variant="secondary" onPress={google} disabled={!configured || loading} />
-      <Pressable onPress={() => router.push('/(auth)/recover')} style={styles.linkWrap}>
-        <Text style={[styles.link, { color: colors.accent }]}>Forgot password?</Text>
-      </Pressable>
       <Pressable onPress={() => router.push('/(auth)/sign-up')} style={styles.linkWrap}>
         <Text style={[styles.note, { color: colors.secondaryText }]}>Need an account? Create one</Text>
       </Pressable>
@@ -83,6 +88,7 @@ export default function SignIn() {
 
 const styles = StyleSheet.create({
   note: { fontSize: 14, lineHeight: 20, marginBottom: 16 },
+  forgot: { minHeight: 44, justifyContent: 'center', marginTop: -4, marginBottom: 12 },
   linkWrap: { alignItems: 'center', marginTop: 16 },
   link: { fontWeight: '800' },
 });

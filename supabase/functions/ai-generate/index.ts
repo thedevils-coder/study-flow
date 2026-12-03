@@ -205,8 +205,19 @@ function maxTokens(_tier: string, mode: AiMode, detailLevel: DetailLevel) {
   return 16384;
 }
 
-function thinkingLevel(detailLevel: DetailLevel): 'low' | 'medium' {
-  return detailLevel === 'short' ? 'low' : 'medium';
+function thinkingLevel(detailLevel: DetailLevel, mode: AiMode): 'minimal' | 'low' | 'medium' {
+  if (
+    detailLevel === 'detailed' ||
+    mode === 'detailed_answer' ||
+    mode === 'research' ||
+    mode === 'notes' ||
+    mode === 'pdf' ||
+    mode === 'file_analysis'
+  ) {
+    return 'medium';
+  }
+  if (detailLevel === 'short') return 'minimal';
+  return 'low';
 }
 
 const sendSse = (event: string, data: unknown) =>
@@ -244,18 +255,30 @@ Deno.serve(async (request) => {
 
   const requestedConversationId = typeof payload.conversationId === 'string' ? payload.conversationId.trim() : '';
   let conversationId: string | null = requestedConversationId || null;
+  const conversationCheck = requestedConversationId
+    ? admin
+        .from('ai_generations')
+        .select('user_id')
+        .contains('result_meta', { conversationId: requestedConversationId })
+        .limit(50)
+    : Promise.resolve({ data: [] as Array<{ user_id?: string | null }>, error: null });
+
+  const [{ data: existingRows, error: existingError }, { data: subscription, error: subscriptionError }] = await Promise.all([
+    conversationCheck,
+    admin
+      .from('subscriptions')
+      .select('state, entitlement_id, entitlement_ids, product_id, expires_at')
+      .eq('user_id', userId)
+      .maybeSingle(),
+  ]);
+
   if (requestedConversationId) {
-    const existing = await admin
-      .from('ai_generations')
-      .select('user_id')
-      .contains('result_meta', { conversationId: requestedConversationId })
-      .limit(50);
-    if (existing.error) {
+    if (existingError) {
       conversationId = null;
     } else {
       const existingOwners = [
         ...new Set(
-          (existing.data ?? [])
+          (existingRows ?? [])
             .map((row: { user_id?: string | null }) => String(row.user_id || ''))
             .filter(Boolean),
         ),
@@ -266,12 +289,6 @@ Deno.serve(async (request) => {
       }
     }
   }
-
-  const { data: subscription, error: subscriptionError } = await admin
-    .from('subscriptions')
-    .select('state, entitlement_id, entitlement_ids, product_id, expires_at')
-    .eq('user_id', userId)
-    .maybeSingle();
   if (subscriptionError && /schema cache|does not exist|PGRST205|42P01/i.test(subscriptionError.message)) {
     return fail(503, 'The subscriptions table is missing. Apply supabase/migrations/202609160002_align_existing_project.sql.', 'missing_relation');
   }
@@ -407,7 +424,7 @@ Deno.serve(async (request) => {
           packed,
           withSearch: research.withSearch,
           maxTokens: maxTokens(tier, route.mode, route.detailLevel),
-          thinkingLevel: thinkingLevel(route.detailLevel),
+          thinkingLevel: thinkingLevel(route.detailLevel, route.mode),
           stream: Boolean(onDelta),
           onDelta,
         });
@@ -431,7 +448,7 @@ Deno.serve(async (request) => {
             packed,
             attachments,
             maxTokens: maxTokens(tier, route.mode, route.detailLevel),
-            thinkingLevel: thinkingLevel(route.detailLevel),
+            thinkingLevel: thinkingLevel(route.detailLevel, route.mode),
             stream: Boolean(onDelta),
             onDelta,
           });
@@ -531,7 +548,7 @@ Deno.serve(async (request) => {
                 system,
                 packed,
                 maxTokens: maxTokens(tier, route.mode, route.detailLevel),
-                thinkingLevel: thinkingLevel(route.detailLevel),
+                thinkingLevel: thinkingLevel(route.detailLevel, route.mode),
               })
             ).answer;
         if (!documentText.trim()) {
@@ -565,7 +582,7 @@ Deno.serve(async (request) => {
             packed,
             withSearch: false,
             maxTokens: maxTokens(tier, route.mode, route.detailLevel),
-            thinkingLevel: thinkingLevel(route.detailLevel),
+            thinkingLevel: thinkingLevel(route.detailLevel, route.mode),
             stream: Boolean(onDelta),
             onDelta,
           });

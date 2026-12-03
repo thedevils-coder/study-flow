@@ -16,6 +16,7 @@ WebBrowser.maybeCompleteAuthSession();
 const processedCodes = new Set<string>();
 
 export const redirectTo = () => Linking.createURL('/');
+export const passwordRecoveryRedirectTo = () => Linking.createURL('reset-password');
 
 const displayNameFrom = (user: SupabaseUser) => {
   const meta = user.user_metadata ?? {};
@@ -85,8 +86,14 @@ export const authService = {
   async resetPassword(email: string) {
     if (!isSupabaseConfigured) throw new Error('Supabase is not configured.');
     const { error } = await getSupabase().auth.resetPasswordForEmail(email, {
-      redirectTo: redirectTo(),
+      redirectTo: passwordRecoveryRedirectTo(),
     });
+    if (error) throw error;
+  },
+
+  async updatePassword(password: string) {
+    if (!isSupabaseConfigured) throw new Error('Supabase is not configured.');
+    const { error } = await getSupabase().auth.updateUser({ password });
     if (error) throw error;
   },
 

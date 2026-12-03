@@ -33,3 +33,26 @@ export function parseSseBuffer(buffer: string): { events: SseEvent[]; rest: stri
 export function sseDeltaText(data: Record<string, unknown>) {
   return typeof data.text === 'string' ? data.text : typeof data.delta === 'string' ? data.delta : '';
 }
+
+export function applySseEvents(
+  events: SseEvent[],
+  handlers: {
+    onDelta?: (text: string) => void;
+    onStatus?: (label: string) => void;
+    onError?: (data: Record<string, unknown>) => void;
+    onDone?: (data: Record<string, unknown>) => void;
+  },
+) {
+  for (const event of events) {
+    if (event.event === 'delta') {
+      const text = sseDeltaText(event.data);
+      if (text) handlers.onDelta?.(text);
+    } else if (event.event === 'status' && typeof event.data.label === 'string') {
+      handlers.onStatus?.(event.data.label);
+    } else if (event.event === 'error') {
+      handlers.onError?.(event.data);
+    } else if (event.event === 'done') {
+      handlers.onDone?.(event.data);
+    }
+  }
+}
