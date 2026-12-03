@@ -1,8 +1,54 @@
+import { isAppQuotaError, isRetryableProviderStatus } from '@/lib/ai-backoff';
 import { AccessError, ConfigurationError } from '@/lib/errors';
 
-export function errorFromAiFailure(input: { httpStatus?: number; code?: string; message: string }) {
+export class RetryableAiError extends Error {
+  httpStatus?: number;
+  code?: string;
+  retryAfter?: string | null;
+
+  constructor(
+    message: string,
+    extra?: { httpStatus?: number; code?: string; retryAfter?: string | null },
+  ) {
+    super(message);
+    this.name = 'RetryableAiError';
+    this.httpStatus = extra?.httpStatus;
+    this.code = extra?.code;
+    this.retryAfter = extra?.retryAfter;
+  }
+}
+
+export function stripHttpStatusLabels(message: string) {
+  return message
+    .replace(/\s*[—-]\s*HTTP \d{3}\b/gi, '')
+    .replace(/\s*\(HTTP \d{3}(?:, [^)]+)?\)/gi, '')
+    .replace(/\bHTTP \d{3}\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function friendlyLeoMessage(input: { httpStatus?: number; code?: string; message?: string }) {
+  const message = stripHttpStatusLabels(input.message ?? '');
+  if (isAppQuotaError(input.code, message)) {
+    return message || "You've reached today's AI limit for your plan. Please try again tomorrow.";
+  }
+  if (input.httpStatus === 429) {
+    return 'Leo is getting a lot of requests right now. Please wait a moment and try again.';
+  }
+  if (input.httpStatus === 503 && !/not_configured|not deployed|not configured/i.test(`${input.code ?? ''} ${input.message ?? ''}`)) {
+    return 'Leo is temporarily unavailable. Please try again in a moment.';
+  }
+  return message || "Leo couldn't complete that request. Please try again.";
+}
+
+export function errorFromAiFailure(input: {
+  httpStatus?: number;
+  code?: string;
+  message: string;
+  retryAfter?: string | null;
+}) {
   const code = input.code ?? '';
-  const message = input.message.replace(/\s+/g, ' ').trim() || "Leo couldn't complete that request. Please try again.";
+  const message = friendlyLeoMessage(input);
 
   if (
     input.httpStatus === 401 ||
@@ -10,19 +56,25 @@ export function errorFromAiFailure(input: { httpStatus?: number; code?: string; 
     code === 'unauthenticated' ||
     code === 'conversation_forbidden' ||
     input.httpStatus === 402 ||
-    input.httpStatus === 429 ||
     code === 'payment_required' ||
-    code === 'rate_limited'
+    isAppQuotaError(code, input.message)
   ) {
     return new AccessError(message);
   }
 
   if (
-    input.httpStatus === 503 ||
     /not_configured|missing_relation|NOT_FOUND/i.test(code) ||
-    /not deployed|not configured/i.test(message)
+    /not deployed|not configured/i.test(input.message)
   ) {
-    return new ConfigurationError(message);
+    return new ConfigurationError(stripHttpStatusLabels(input.message) || message);
+  }
+
+  if (isRetryableProviderStatus({ httpStatus: input.httpStatus, code, message: input.message })) {
+    return new RetryableAiError(message, {
+      httpStatus: input.httpStatus,
+      code,
+      retryAfter: input.retryAfter,
+    });
   }
 
   return new Error(message);
@@ -34,14 +86,21 @@ export function isAbortLikeError(error: unknown) {
   return value.name === 'AbortError' || /aborted|aborterror/i.test(value.message || '');
 }
 
+export function isRetryableAiError(error: unknown) {
+  return error instanceof RetryableAiError;
+}
+
 export function userLeoError(error: unknown) {
-  if (error instanceof AccessError || error instanceof ConfigurationError) return error.message;
+  if (error instanceof RetryableAiError) return error.message;
+  if (error instanceof AccessError || error instanceof ConfigurationError) {
+    return stripHttpStatusLabels(error.message);
+  }
   if (isAbortLikeError(error)) {
     return "Leo's response was interrupted. Please try again.";
   }
   if (error instanceof TypeError && /network|fetch|failed/i.test(error.message)) {
     return "Leo couldn't complete that request. Please try again.";
   }
-  if (error instanceof Error && error.message.trim()) return error.message;
+  if (error instanceof Error && error.message.trim()) return stripHttpStatusLabels(error.message);
   return "Leo couldn't complete that request. Please try again.";
 }

@@ -1,12 +1,14 @@
 import { Platform } from 'react-native';
-import Purchases, { type CustomerInfo, type PurchasesPackage } from 'react-native-purchases';
+import Purchases, { type CustomerInfo } from 'react-native-purchases';
 
+import { formatPurchaseError, isAndroidPlayBillingKey, purchaseErrorCode } from '@/lib/billing-errors';
+import { findPackage, packagesFromOfferings } from '@/lib/billing-packages';
 import { isRevenueCatConfigured, publicConfig } from '@/lib/config';
+import { logAppEvent } from '@/lib/diagnostics';
 import {
   ENTITLEMENT_BASIC,
   ENTITLEMENT_LEGACY_PREMIUM,
   ENTITLEMENT_PRO,
-  PRODUCT_IDS,
   normalizePlan,
 } from '@/lib/entitlements';
 import { isPaidProductId } from '@/lib/products';
@@ -54,38 +56,30 @@ export async function configurePurchases(appUserId: string) {
     Platform.OS === 'ios' ? publicConfig.revenueCatIosKey : publicConfig.revenueCatAndroidKey;
   if (!apiKey) return;
   try {
+    logAppEvent('billing', 'configure_start', {
+      platform: Platform.OS,
+      keyPrefix: apiKey.slice(0, 5),
+      androidKeyOk: Platform.OS !== 'android' || isAndroidPlayBillingKey(apiKey),
+    });
     Purchases.configure({ apiKey, appUserID: appUserId });
+    try {
+      await Purchases.logIn(appUserId);
+    } catch (error) {
+      logAppEvent('billing', 'login_failed', { code: purchaseErrorCode(error) });
+    }
     configured = true;
-  } catch {
-    // Expo Go and other clients without the native Purchases module still boot.
+    logAppEvent('billing', 'configured');
+  } catch (error) {
+    logAppEvent('billing', 'configure_failed', { code: purchaseErrorCode(error) });
     configured = false;
   }
 }
 
 export const isPurchasesReady = () => configured;
 
-const productMatchers: Record<ProductId, string[]> = {
-  [PRODUCT_IDS.basicMonthly]: ['basic_monthly', 'basicmonthly', 'monthly'],
-  [PRODUCT_IDS.basicYearly]: ['basic_yearly', 'basicyearly', 'yearly', 'annual'],
-  [PRODUCT_IDS.proMonthly]: ['pro_monthly', 'promonthly'],
-  [PRODUCT_IDS.proYearly]: ['pro_yearly', 'proyearly'],
-};
-
-function findPackage(packages: PurchasesPackage[], productId: ProductId) {
-  const exact = packages.find(
-    (item) =>
-      item.product.identifier === productId ||
-      item.identifier === productId ||
-      item.product.identifier.includes(productId),
-  );
-  if (exact) return exact;
-
-  const needles = productMatchers[productId];
-  return packages.find((item) =>
-    needles.some((needle) =>
-      `${item.identifier} ${item.product.identifier}`.toLowerCase().includes(needle),
-    ),
-  );
+function rethrowPurchase(error: unknown): never {
+  logAppEvent('billing', 'purchase_failed', { code: purchaseErrorCode(error) });
+  throw new Error(formatPurchaseError(error));
 }
 
 export async function purchaseProduct(productId: ProductId) {
@@ -94,27 +88,41 @@ export async function purchaseProduct(productId: ProductId) {
   }
   if (!configured) {
     throw new Error(
-      'Purchases are not available in this build. Use an EAS development or preview build with RevenueCat configured.',
+      'Google Play Billing is not available in this build. Use an EAS Android build signed for com.prabhjotkaur.studyflow.',
     );
   }
 
-  const offerings = await Purchases.getOfferings();
-  const pkg = findPackage(offerings.current?.availablePackages ?? [], productId);
-  if (!pkg) {
-    throw new Error(
-      'This subscription product is not available yet. Configure Google Play products in RevenueCat, then restore or try again.',
-    );
-  }
+  try {
+    const offerings = await Purchases.getOfferings();
+    const packages = packagesFromOfferings(offerings);
+    logAppEvent('billing', 'offerings', {
+      current: Boolean(offerings.current),
+      packageCount: packages.length,
+      productId,
+    });
+    const pkg = findPackage(packages, productId);
+    if (!pkg) {
+      throw new Error(
+        'This Pro plan is not available from Google Play on this account yet. Confirm the monthly and yearly products are active, then restore or try again.',
+      );
+    }
 
-  const result = await Purchases.purchasePackage(pkg);
-  return subscriptionFromCustomerInfo(result.customerInfo);
+    const result = await Purchases.purchasePackage(pkg);
+    return subscriptionFromCustomerInfo(result.customerInfo);
+  } catch (error) {
+    rethrowPurchase(error);
+  }
 }
 
 export async function restorePurchases() {
   if (!configured) {
-    throw new Error('Purchases are not available in this build.');
+    throw new Error('Google Play Billing is not available in this build.');
   }
-  return subscriptionFromCustomerInfo(await Purchases.restorePurchases());
+  try {
+    return subscriptionFromCustomerInfo(await Purchases.restorePurchases());
+  } catch (error) {
+    rethrowPurchase(error);
+  }
 }
 
 export async function customerInfo() {

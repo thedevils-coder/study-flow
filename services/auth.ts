@@ -8,6 +8,8 @@ import {
   isAuthCallbackUrl,
 } from '@/lib/auth-callback';
 import { isSupabaseConfigured } from '@/lib/config';
+import { logAppEvent } from '@/lib/diagnostics';
+import { isRedirectUrlError } from '@/lib/password-reset-errors';
 import { getSupabase } from '@/lib/supabase';
 import type { UserSession } from '@/types';
 
@@ -85,10 +87,29 @@ export const authService = {
 
   async resetPassword(email: string) {
     if (!isSupabaseConfigured) throw new Error('Supabase is not configured.');
-    const { error } = await getSupabase().auth.resetPasswordForEmail(email, {
-      redirectTo: passwordRecoveryRedirectTo(),
-    });
-    if (error) throw error;
+    const redirects = [
+      passwordRecoveryRedirectTo(),
+      redirectTo(),
+      'studyflow://reset-password',
+      'studyflow://',
+    ].filter((value, index, list) => value && list.indexOf(value) === index);
+
+    let lastError: unknown;
+    for (const redirectTo of redirects) {
+      const { error } = await getSupabase().auth.resetPasswordForEmail(email, { redirectTo });
+      if (!error) {
+        logAppEvent('auth', 'reset_email_sent', { redirectHost: redirectTo.split('?')[0]?.slice(0, 40) });
+        return;
+      }
+      lastError = error;
+      logAppEvent('auth', 'reset_email_failed', {
+        code: error.code ?? '',
+        message: error.message,
+        status: error.status,
+      });
+      if (!isRedirectUrlError(error)) throw error;
+    }
+    throw lastError;
   },
 
   async updatePassword(password: string) {

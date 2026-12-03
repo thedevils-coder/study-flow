@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Dimensions,
   FlatList,
   Image,
   Keyboard,
@@ -31,6 +32,7 @@ import { canSendLeoMessage, conversationForRetry, newMessageId } from '@/lib/ai-
 import type { AiAttachment, ChatMessage, DetailLevel } from '@/lib/ai-types';
 import { AccessError, ConfigurationError } from '@/lib/errors';
 import { isAbortLikeError, userLeoError } from '@/lib/ai-errors';
+import { androidKeyboardAvoidanceInset } from '@/lib/keyboard-inset';
 import { shouldApplyLeoResult } from '@/lib/leo-isolation';
 import { canUseKind } from '@/lib/entitlements';
 import { useAuth } from '@/providers/auth-provider';
@@ -62,7 +64,9 @@ export default function Leo() {
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const pinnedToBottom = useRef(true);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [keyboardInset, setKeyboardInset] = useState(0);
+  const restingWindowHeight = useRef(Dimensions.get('window').height);
   const [prompt, setPrompt] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [detailLevel, setDetailLevel] = useState<DetailLevel>('balanced');
@@ -162,17 +166,28 @@ export default function Leo() {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
     const show = Keyboard.addListener(showEvent, (event) => {
+      setKeyboardVisible(true);
       if (Platform.OS === 'android') {
-        setKeyboardInset(Math.max(0, event.endCoordinates.height - insets.bottom));
+        setKeyboardInset(
+          androidKeyboardAvoidanceInset({
+            keyboardHeight: event.endCoordinates.height,
+            windowHeightBefore: restingWindowHeight.current,
+            windowHeightNow: Dimensions.get('window').height,
+          }),
+        );
       }
-      scrollToEndIfPinned(true);
+      scrollToEnd(true);
     });
-    const hide = Keyboard.addListener(hideEvent, () => setKeyboardInset(0));
+    const hide = Keyboard.addListener(hideEvent, () => {
+      setKeyboardVisible(false);
+      setKeyboardInset(0);
+      restingWindowHeight.current = Dimensions.get('window').height;
+    });
     return () => {
       show.remove();
       hide.remove();
     };
-  }, [insets.bottom, scrollToEndIfPinned]);
+  }, [scrollToEnd]);
 
   const addAttachmentFromAsset = async (asset: { uri: string; mimeType?: string | null; name?: string | null; base64?: string | null }) => {
     const name = asset.name || asset.uri.split('/').pop() || 'attachment';
@@ -362,7 +377,11 @@ export default function Leo() {
 
   return (
     <Screen scroll={false} showBanner={false} contentStyle={styles.screen}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={insets.top}>
+      <KeyboardAvoidingView
+        style={{ flex: 1, paddingBottom: Platform.OS === 'android' ? keyboardInset : 0 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
+      >
         <View style={styles.top}>
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} style={styles.iconBtn}>
             <Ionicons name="chevron-back" size={22} color={colors.text} />
@@ -447,14 +466,13 @@ export default function Leo() {
           ))}
         </View>
 
-        <BannerAdSlot />
+        <BannerAdSlot hidden={keyboardVisible} />
         <View
           style={[
             styles.composer,
             {
               borderColor: colors.border,
               backgroundColor: colors.card,
-              marginBottom: Platform.OS === 'android' ? keyboardInset : 0,
             },
           ]}
         >

@@ -20,13 +20,14 @@ describe('public billing and tester copy', () => {
     expect(welcome).not.toMatch(/Tester \/ Demo/i);
   });
 
-  it('keeps a profile picture change option in Settings', () => {
+  it('does not offer a profile photo upload in Settings or Profile', () => {
     const settings = readFileSync(path.resolve(__dirname, '../app/settings.tsx'), 'utf8');
-    const avatar = readFileSync(path.resolve(__dirname, '../services/avatar.ts'), 'utf8');
-    expect(settings).toMatch(/pickAndUploadAvatar/);
-    expect(settings).toMatch(/Change photo/);
-    expect(avatar).toMatch(/base64: true/);
-    expect(avatar).toMatch(/mediaTypes: \['images'\]/);
+    const profile = readFileSync(path.resolve(__dirname, '../app/(tabs)/profile.tsx'), 'utf8');
+    expect(settings).not.toMatch(/pickAndUploadAvatar/);
+    expect(settings).not.toMatch(/Change photo/);
+    expect(settings).not.toMatch(/Add a photo/);
+    expect(profile).not.toMatch(/pickAndUploadAvatar/);
+    expect(profile).not.toMatch(/Change photo/);
   });
 
   it('keeps website pricing aligned with the app', () => {

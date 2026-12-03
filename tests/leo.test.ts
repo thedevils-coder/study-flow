@@ -4,12 +4,11 @@ import { sanitizeArtifacts } from '@/lib/ai-artifacts';
 import { configuredSecret, DEFAULT_GEMINI_CHAT_MODEL, fallbackGeminiChatModel, extractGeminiText, extractGeminiTextFromStreamBody, formatGeminiProviderError, resolveGeminiChatModel, selectResearchProvider, selectTextChatProvider, SHUT_DOWN_GEMINI_CHAT_MODELS, summarizeGeminiError } from '@/lib/ai-provider';
 import { packConversation } from '@/lib/ai-context';
 import { geminiGenerationConfig, geminiMaxOutputTokens, geminiThinkingLevel, lengthInstruction } from '@/lib/ai-length';
-import { errorFromAiFailure } from '@/lib/ai-errors';
+import { errorFromAiFailure, isAbortLikeError, RetryableAiError, stripHttpStatusLabels, userLeoError } from '@/lib/ai-errors';
 import { classifyRequest, detectDetailLevel, isFollowUp, isTopicChange } from '@/lib/ai-router';
 import { canSendLeoMessage, conversationForRetry } from '@/lib/ai-retry';
 import { sanitizeSources, sourcesFromGrounding } from '@/lib/ai-sources';
 import { applySseEvents, parseSseBuffer, sseDeltaText } from '@/lib/ai-sse';
-import { isAbortLikeError, userLeoError } from '@/lib/ai-errors';
 import type { ChatMessage } from '@/lib/ai-types';
 import { remainingAllowance, shouldCountUsage, summarizeDailyUsage } from '@/lib/ai-usage';
 import { AccessError, ConfigurationError } from '@/lib/errors';
@@ -264,9 +263,18 @@ describe('artifacts, retry, streaming, and failures', () => {
       ConfigurationError,
     );
     expect(errorFromAiFailure({ httpStatus: 402, code: 'payment_required', message: 'Upgrade required.' })).toBeInstanceOf(AccessError);
-    expect(errorFromAiFailure({ httpStatus: 429, code: 'rate_limited', message: 'You have reached todayGÇÖs AI limit for your plan.' })).toBeInstanceOf(
+    expect(errorFromAiFailure({ httpStatus: 429, code: 'rate_limited', message: "You have reached today's AI limit for your plan." })).toBeInstanceOf(
       AccessError,
     );
+    expect(errorFromAiFailure({ httpStatus: 429, code: 'provider_error', message: 'RESOURCE_EXHAUSTED HTTP 429' })).toBeInstanceOf(
+      RetryableAiError,
+    );
+    expect(errorFromAiFailure({ httpStatus: 503, code: 'provider_error', message: 'Service unavailable HTTP 503' })).toBeInstanceOf(
+      RetryableAiError,
+    );
+    expect(userLeoError(errorFromAiFailure({ httpStatus: 429, code: 'provider_error', message: 'HTTP 429' }))).not.toMatch(/HTTP/);
+    expect(userLeoError(errorFromAiFailure({ httpStatus: 503, code: 'provider_error', message: 'HTTP 503' }))).not.toMatch(/HTTP/);
+    expect(stripHttpStatusLabels('Gemini failed — HTTP 503 (HTTP 503, provider_error)')).not.toMatch(/HTTP/);
 
     const network = await parseFunctionsInvokeFailure({
       error: { message: 'Failed to send a request to the Edge Function', context: { status: undefined } },

@@ -6,7 +6,7 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { userFacingError } from '@/lib/errors';
+import { formatPasswordResetError, supabaseErrorCode } from '@/lib/password-reset-errors';
 import { isPasswordResetUnknownUserError, validateEmailAddress } from '@/lib/validation';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
@@ -34,7 +34,9 @@ export default function Recover() {
       if (isPasswordResetUnknownUserError(caught)) {
         setSent(true);
       } else {
-        setError(userFacingError(caught, 'Unable to send a reset email. Check your connection and try again.'));
+        const details = formatPasswordResetError(caught);
+        const code = supabaseErrorCode(caught);
+        setError(__DEV__ && code ? `${details} (${code})` : details);
       }
     } finally {
       setLoading(false);

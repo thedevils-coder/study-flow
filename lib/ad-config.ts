@@ -34,3 +34,5 @@ export function interstitialAdUnitId(platform: 'android' | 'ios' | 'web' | strin
   }
   return extraAdString('androidInterstitial') || expoPublicEnv.admobAndroidInterstitialUnitId;
 }
+
+export { adUnitLooksConfigured } from '@/lib/ad-unit';
