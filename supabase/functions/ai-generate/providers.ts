@@ -210,6 +210,53 @@ async function readError(response: Response) {
   return redact(await response.text());
 }
 
+const MAX_PROVIDER_RETRIES = 2;
+
+function parseRetryAfterMs(header: string | null) {
+  if (!header) return undefined;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, 20_000);
+  const date = Date.parse(header);
+  if (!Number.isNaN(date)) return Math.min(Math.max(0, date - Date.now()), 20_000);
+  return undefined;
+}
+
+function retryDelayMs(attempt: number, retryAfterHeader: string | null) {
+  const fromHeader = parseRetryAfterMs(retryAfterHeader);
+  if (fromHeader != null) return fromHeader;
+  const base = 400 * 2 ** attempt;
+  const jitter = Math.floor(Math.random() * 250);
+  return Math.min(base + jitter, 8_000);
+}
+
+function isRetryableProviderHttp(status: number) {
+  return status === 429 || status === 503 || status === 408 || status === 500 || status === 502 || status === 504;
+}
+
+async function fetchWithRetry(url: string, init: RequestInit, label: string) {
+  let last: { response: Response; errText: string } | undefined;
+  for (let attempt = 0; attempt <= MAX_PROVIDER_RETRIES; attempt++) {
+    const started = Date.now();
+    const response = await fetch(url, init);
+    if (response.ok) {
+      console.log('[ai-generate]', label, { attempt, status: response.status, durationMs: Date.now() - started });
+      return { response, errText: '' };
+    }
+    const errText = await readError(response);
+    last = { response, errText };
+    console.log('[ai-generate]', `${label}_failed`, {
+      attempt,
+      status: response.status,
+      durationMs: Date.now() - started,
+    });
+    if (!isRetryableProviderHttp(response.status) || attempt >= MAX_PROVIDER_RETRIES) break;
+    const delay = retryDelayMs(attempt, response.headers.get('retry-after'));
+    console.log('[ai-generate]', `${label}_retry`, { attempt, delayMs: delay });
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  return last!;
+}
+
 export async function chatOpenAI(input: {
   apiUrl: string;
   apiKey: string;
@@ -219,20 +266,24 @@ export async function chatOpenAI(input: {
   stream?: boolean;
   onDelta?: (text: string) => void;
 }) {
-  const response = await fetch(input.apiUrl, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${input.apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: input.model,
-      max_tokens: input.maxTokens,
-      stream: Boolean(input.stream),
-      messages: input.messages,
-    }),
-  });
+  const { response, errText } = await fetchWithRetry(
+    input.apiUrl,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${input.apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: input.model,
+        max_tokens: input.maxTokens,
+        stream: Boolean(input.stream),
+        messages: input.messages,
+      }),
+    },
+    'openai_chat',
+  );
   if (!response.ok) {
     throw new ProviderError('The AI provider could not complete that request.', 'provider_error', 502, {
       httpStatus: response.status,
-      message: await readError(response),
+      message: errText,
     });
   }
 
@@ -318,16 +369,19 @@ export async function chatGemini(input: {
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:${endpoint}` +
     (input.stream ? '?alt=sse' : '');
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': input.apiKey,
+  const { response, errText } = await fetchWithRetry(
+    url,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': input.apiKey,
+      },
+      body: JSON.stringify(body),
     },
-    body: JSON.stringify(body),
-  });
+    input.stream ? 'gemini_chat_stream' : 'gemini_chat',
+  );
   if (!response.ok) {
-    const errText = await readError(response);
     if (input.stream) {
       return chatGemini({ ...input, model, stream: false });
     }
@@ -424,21 +478,25 @@ export async function generateOpenAiImage(input: {
   model: string;
   prompt: string;
 }) {
-  const response = await fetch(input.apiUrl, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${input.apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: input.model,
-      prompt: input.prompt.slice(0, 3000),
-      n: 1,
-      size: '1024x1024',
-      response_format: 'b64_json',
-    }),
-  });
+  const { response, errText } = await fetchWithRetry(
+    input.apiUrl,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${input.apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: input.model,
+        prompt: input.prompt.slice(0, 3000),
+        n: 1,
+        size: '1024x1024',
+        response_format: 'b64_json',
+      }),
+    },
+    'openai_image',
+  );
   if (!response.ok) {
     throw new ProviderError('Image generation failed.', 'image_error', 502, {
       httpStatus: response.status,
-      message: await readError(response),
+      message: errText,
     });
   }
   const data = await response.json();
@@ -464,7 +522,7 @@ export async function generateOpenAiImage(input: {
 }
 
 export async function generateGeminiImage(input: { apiKey: string; model: string; prompt: string }) {
-  const response = await fetch(
+  const { response, errText } = await fetchWithRetry(
     `https://generativelanguage.googleapis.com/v1beta/models/${input.model}:generateContent`,
     {
       method: 'POST',
@@ -474,9 +532,9 @@ export async function generateGeminiImage(input: { apiKey: string; model: string
         generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
       }),
     },
+    'gemini_image',
   );
   if (!response.ok) {
-    const errText = await readError(response);
     if (isGeminiQuotaError(response.status, errText)) {
       throw new ProviderError(geminiImageQuotaMessage(), 'image_quota', 502, {
         httpStatus: response.status,

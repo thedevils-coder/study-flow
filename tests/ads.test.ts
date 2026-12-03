@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { adUnitLooksConfigured } from '@/lib/ad-unit';
 import { GOOGLE_TEST_AD_IDS } from '@/lib/google-test-ads';
 import {
   AD_INTERSTITIAL_COOLDOWN_MS,
@@ -87,10 +88,26 @@ describe('ad eligibility', () => {
     expect(isGoalNewlyCompleted({ currentValue: 5, targetValue: 5 }, { currentValue: 6, targetValue: 5 })).toBe(false);
   });
 
+  it('retries interstitial and banner load failures instead of hiding forever', () => {
+    const provider = readFileSync(path.resolve(__dirname, '../providers/ads-provider.tsx'), 'utf8');
+    const banner = readFileSync(path.resolve(__dirname, '../components/BannerAdSlot.tsx'), 'utf8');
+    expect(provider).toMatch(/adsReady/);
+    expect(provider).toMatch(/AdEventType\.ERROR/);
+    expect(provider).toMatch(/MAX_INTERSTITIAL_RETRIES/);
+    expect(provider).toMatch(/logAppEvent\('ads'/);
+    expect(provider).toMatch(/canRequestAds/);
+    expect(banner).toMatch(/adsReady/);
+    expect(banner).toMatch(/MAX_BANNER_RETRIES/);
+    expect(banner).toMatch(/setAttempt/);
+    expect(adUnitLooksConfigured('ca-app-pub-1234567890123456/1234567890')).toBe(true);
+    expect(adUnitLooksConfigured('')).toBe(false);
+  });
+
   it('does not import the native AdMob module on web', () => {
     const web = readFileSync(path.resolve(__dirname, '../providers/ads-provider.web.tsx'), 'utf8');
     expect(web).not.toMatch(/react-native-google-mobile-ads/);
     expect(web).toMatch(/maybeShowInterstitial: \(\) => undefined/);
+    expect(web).toMatch(/adsReady: false/);
     const screen = readFileSync(path.resolve(__dirname, '../components/Screen.tsx'), 'utf8');
     expect(screen).toMatch(/BannerAdSlot/);
   });

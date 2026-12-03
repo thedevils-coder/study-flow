@@ -6,7 +6,7 @@ import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { displayPlanLabel, PRODUCT_IDS } from '@/lib/entitlements';
 import { PLAN_CONFIG } from '@/lib/plans';
-import { userFacingError } from '@/lib/errors';
+import { formatPurchaseError } from '@/lib/billing-errors';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 import { defaultPricing, money, proAnnualDiscount, proAnnualSaving } from '@/services/pricing';
@@ -22,7 +22,7 @@ export default function Subscription() {
     try {
       await purchase(productId);
     } catch (error) {
-      Alert.alert('Subscription', userFacingError(error, 'Purchase did not complete.'));
+      Alert.alert('Subscription', formatPurchaseError(error, 'Purchase did not complete.'));
     }
   };
 
@@ -72,7 +72,7 @@ export default function Subscription() {
             await restore();
             Alert.alert('Restore', 'Your store purchases were refreshed.');
           } catch (error) {
-            Alert.alert('Restore', userFacingError(error, 'Restore did not complete.'));
+            Alert.alert('Restore', formatPurchaseError(error, 'Restore did not complete.'));
           }
         }}
       />

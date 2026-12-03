@@ -57,9 +57,5 @@ export async function parseFunctionsInvokeFailure(input: { error: unknown; data:
     }
   }
 
-  if (httpStatus && !/HTTP \d{3}/.test(message)) {
-    message = `${message} (HTTP ${httpStatus}${payload.code ? `, ${payload.code}` : ''})`;
-  }
-
   return { httpStatus, code: payload.code, message, payload };
 }

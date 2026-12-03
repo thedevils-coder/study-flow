@@ -2,6 +2,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import {
+  formatPurchaseError,
+  isAndroidPlayBillingKey,
+  purchaseErrorCode,
+} from '@/lib/billing-errors';
+import { findPackage, packagesFromOfferings } from '@/lib/billing-packages';
+import { PRODUCT_IDS } from '@/lib/products';
+
 /**
  * Play Console requires Google Play Billing Library 8.0.0+.
  * Study Flow must get that version from RevenueCat, not a Gradle force override.
@@ -47,5 +55,36 @@ describe('Google Play Billing Library 8', () => {
     expect(pluginSources).not.toMatch(/com\.android\.billingclient/);
     expect(pluginSources).not.toMatch(/resolutionStrategy/);
     expect(pluginSources).not.toMatch(/force\s*\(/);
+  });
+
+  it('maps credentials error 11 / -11 without granting Pro', () => {
+    expect(purchaseErrorCode({ code: '11' })).toBe('11');
+    expect(purchaseErrorCode({ code: -11 })).toBe('-11');
+    expect(formatPurchaseError({ code: '11', message: 'There was a credentials issue.' })).toMatch(/error -11 \/ 11/);
+    expect(formatPurchaseError({ code: '-11' })).toMatch(/Google Play/);
+    expect(isAndroidPlayBillingKey('goog_abc')).toBe(true);
+    expect(isAndroidPlayBillingKey('appl_abc')).toBe(false);
+    const subscriptions = readFileSync(path.join(root, 'services/subscriptions.ts'), 'utf8');
+    expect(subscriptions).toMatch(/Purchases\.configure/);
+    expect(subscriptions).toMatch(/Purchases\.logIn/);
+    expect(subscriptions).toMatch(/purchasePackage/);
+    expect(subscriptions).toMatch(/restorePurchases/);
+    expect(subscriptions).not.toMatch(/BillingClient/);
+    expect(subscriptions).not.toMatch(/react-native-iap/);
+  });
+
+  it('finds monthly and yearly products across current and extra offerings', () => {
+    const pkg = (identifier: string, productId: string) =>
+      ({ identifier, product: { identifier: productId } }) as never;
+    const offerings = {
+      current: { availablePackages: [pkg('$rc_monthly', PRODUCT_IDS.proMonthly)] },
+      all: {
+        default: { availablePackages: [pkg('$rc_monthly', PRODUCT_IDS.proMonthly)] },
+        yearly: { availablePackages: [pkg('$rc_annual', PRODUCT_IDS.proYearly)] },
+      },
+    } as never;
+    const packages = packagesFromOfferings(offerings);
+    expect(findPackage(packages, PRODUCT_IDS.proMonthly)?.product.identifier).toBe(PRODUCT_IDS.proMonthly);
+    expect(findPackage(packages, PRODUCT_IDS.proYearly)?.product.identifier).toBe(PRODUCT_IDS.proYearly);
   });
 });
