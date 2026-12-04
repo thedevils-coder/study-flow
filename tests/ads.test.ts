@@ -2,7 +2,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { AD_CONSENT_TIMEOUT_MS, parseTestDeviceIds, shouldRequestAdsAfterConsent } from '@/lib/ad-runtime';
+import {
+  AD_CONSENT_TIMEOUT_MS,
+  parseTestDeviceIds,
+  resolvedCanRequestAds,
+  shouldRequestAdsAfterConsent,
+} from '@/lib/ad-runtime';
 import { adUnitLooksConfigured } from '@/lib/ad-unit';
 import { GOOGLE_TEST_AD_IDS } from '@/lib/google-test-ads';
 import {
@@ -105,6 +110,24 @@ describe('ad eligibility', () => {
     expect(banner).toMatch(/width: '100%'/);
     expect(shouldRequestAdsAfterConsent({ canRequestAds: false, usingTestAds: true })).toBe(true);
     expect(shouldRequestAdsAfterConsent({ canRequestAds: false, usingTestAds: false })).toBe(false);
+    expect(resolvedCanRequestAds({ consentEstablished: false, sdkCanRequestAds: true })).toBe(false);
+    expect(resolvedCanRequestAds({ consentEstablished: false })).toBe(false);
+    expect(resolvedCanRequestAds({ consentEstablished: true, sdkCanRequestAds: true })).toBe(true);
+    expect(resolvedCanRequestAds({ consentEstablished: true, sdkCanRequestAds: false })).toBe(false);
+    expect(
+      shouldRequestAdsAfterConsent({
+        canRequestAds: resolvedCanRequestAds({ consentEstablished: false, sdkCanRequestAds: true }),
+        usingTestAds: false,
+      }),
+    ).toBe(false);
+    expect(
+      shouldRequestAdsAfterConsent({
+        canRequestAds: resolvedCanRequestAds({ consentEstablished: false }),
+        usingTestAds: true,
+      }),
+    ).toBe(true);
+    expect(provider).toMatch(/resolvedCanRequestAds/);
+    expect(provider).toMatch(/consentEstablished/);
     expect(parseTestDeviceIds('ABC123, DEF456')).toEqual(['EMULATOR', 'ABC123', 'DEF456']);
     expect(AD_CONSENT_TIMEOUT_MS).toBe(8_000);
     expect(banner).toMatch(/MAX_BANNER_RETRIES/);

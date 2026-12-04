@@ -36,8 +36,14 @@ describe('forgot password removed from login', () => {
     expect(screen).toMatch(/updatePassword/);
     expect(screen).toMatch(/validateNewPassword/);
     expect(screen).not.toMatch(/\/\(auth\)\/recover/);
+    expect(screen).not.toMatch(/Request a new reset link/);
     expect(validateNewPassword('longenough', 'longenough')).toEqual({ ok: true, password: 'longenough' });
     expect(isValidEmail('student@example.com')).toBe(true);
     expect(validateEmailAddress('not-an-email').ok).toBe(false);
+
+    const terms = readFileSync(path.resolve(__dirname, '../lib/legal-copy.ts'), 'utf8');
+    const websiteTerms = readFileSync(path.resolve(__dirname, '../website/terms.html'), 'utf8');
+    expect(terms).not.toMatch(/keeping the reset link private/);
+    expect(websiteTerms).not.toMatch(/keeping the reset link private/);
   });
 });

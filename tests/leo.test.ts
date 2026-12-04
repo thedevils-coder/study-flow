@@ -269,6 +269,20 @@ describe('artifacts, retry, streaming, and failures', () => {
     expect(errorFromAiFailure({ httpStatus: 429, code: 'provider_error', message: 'RESOURCE_EXHAUSTED HTTP 429' })).toBeInstanceOf(
       RetryableAiError,
     );
+    expect(
+      errorFromAiFailure({
+        httpStatus: 429,
+        code: 'provider_error',
+        message: 'You exceeded your current quota, please check your plan and billing details.',
+      }),
+    ).toBeInstanceOf(RetryableAiError);
+    expect(
+      errorFromAiFailure({
+        httpStatus: 429,
+        code: 'insufficient_quota',
+        message: 'You exceeded your current quota, please check your plan and billing details.',
+      }),
+    ).not.toBeInstanceOf(RetryableAiError);
     expect(errorFromAiFailure({ httpStatus: 503, code: 'provider_error', message: 'Service unavailable HTTP 503' })).toBeInstanceOf(
       RetryableAiError,
     );

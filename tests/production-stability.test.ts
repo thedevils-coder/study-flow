@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isAppQuotaError,
+  isProviderBillingQuotaExhausted,
   isRetryableProviderStatus,
   MAX_AI_PROVIDER_RETRIES,
   parseRetryAfterMs,
@@ -30,6 +31,33 @@ describe('Leo 429/503 retry and user-facing errors', () => {
     expect(isRetryableProviderStatus({ httpStatus: 429, code: 'rate_limited' })).toBe(false);
     expect(isRetryableProviderStatus({ httpStatus: 429, code: 'provider_error' })).toBe(true);
     expect(isRetryableProviderStatus({ httpStatus: 503, code: 'provider_error' })).toBe(true);
+    expect(
+      isRetryableProviderStatus({
+        httpStatus: 429,
+        code: 'provider_error',
+        message: 'You exceeded your current quota, please check your plan and billing details. RESOURCE_EXHAUSTED',
+      }),
+    ).toBe(true);
+    expect(
+      isRetryableProviderStatus({
+        httpStatus: 429,
+        code: 'provider_error',
+        message: 'RATE_LIMIT_EXCEEDED GenerateRequestsPerMinutePerProjectPerModel',
+      }),
+    ).toBe(true);
+    expect(
+      isRetryableProviderStatus({
+        httpStatus: 429,
+        code: 'insufficient_quota',
+        message: 'You exceeded your current quota, please check your plan and billing details.',
+      }),
+    ).toBe(false);
+    expect(
+      isRetryableProviderStatus({
+        httpStatus: 429,
+        message: 'quota_limit": "GenerateRequestsPerDayPerProjectPerModel"',
+      }),
+    ).toBe(false);
 
     let attempts = 0;
     const ok = await runWithProviderRetry(
@@ -83,6 +111,21 @@ describe('Leo 429/503 retry and user-facing errors', () => {
     });
     expect(isRetryableAiError(apology)).toBe(false);
     expect(userLeoError(apology)).toMatch(/Gemini image quota is used up/);
+    expect(isProviderBillingQuotaExhausted({ code: 'image_quota', message: apology.message })).toBe(true);
+    expect(
+      isProviderBillingQuotaExhausted({
+        message: 'You exceeded your current quota, please check your plan and billing details.',
+      }),
+    ).toBe(false);
+    expect(
+      isProviderBillingQuotaExhausted({
+        code: 'insufficient_quota',
+        message: 'You exceeded your current quota, please check your plan and billing details.',
+      }),
+    ).toBe(true);
+    const providers = readFileSync(path.resolve(__dirname, '../supabase/functions/ai-generate/providers.ts'), 'utf8');
+    expect(providers).toMatch(/isProviderBillingQuotaExhausted/);
+    expect(providers).not.toMatch(/isGeminiQuotaError\(response\.status, errText\) &&/);
   });
 
   it('hides raw HTTP 429/503 from Leo chat copy', () => {

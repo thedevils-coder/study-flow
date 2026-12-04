@@ -6,7 +6,7 @@ export type LegalSection = {
 };
 
 export const PRIVACY_LAST_UPDATED = '3 December 2026';
-export const TERMS_LAST_UPDATED = '3 December 2026';
+export const TERMS_LAST_UPDATED = '4 December 2026';
 
 export const PRIVACY_SECTIONS: LegalSection[] = [
   {
@@ -86,7 +86,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   },
   {
     heading: 'Accounts',
-    body: 'You are responsible for the email and password you use, for activity on your account, and for keeping the reset link private. Choose a password that is at least 8 characters. Do not share sign-in details. Tell us if you think someone else is using your account.',
+    body: 'You are responsible for the email and password you use and for activity on your account. Choose a password that is at least 8 characters. Do not share sign-in details. Tell us if you think someone else is using your account.',
   },
   {
     heading: 'Acceptable and prohibited use',

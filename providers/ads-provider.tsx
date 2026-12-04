@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Platform } from 'react-native';
 
 import { adTestDeviceIds, interstitialAdUnitId, usingGoogleTestAds } from '@/lib/ad-config';
-import { AD_CONSENT_TIMEOUT_MS, shouldRequestAdsAfterConsent } from '@/lib/ad-runtime';
+import { AD_CONSENT_TIMEOUT_MS, resolvedCanRequestAds, shouldRequestAdsAfterConsent } from '@/lib/ad-runtime';
 import { AD_INTERSTITIAL_COOLDOWN_MS, canShowInterstitial } from '@/lib/ads-policy';
 import { withTimeout } from '@/lib/async-timeout';
 import { logAppEvent } from '@/lib/diagnostics';
@@ -96,18 +96,27 @@ export function AdsProvider({ children }: { children: React.ReactNode }) {
         const ads = await import('react-native-google-mobile-ads');
         adsModuleRef.current = ads;
         const usingTestAds = usingGoogleTestAds(Platform.OS);
-        let canRequestAds = true;
+        let consentEstablished = false;
+        let sdkCanRequestAds = false;
         try {
           await withTimeout(ads.AdsConsent.requestInfoUpdate(), AD_CONSENT_TIMEOUT_MS, 'consent_info_timeout');
           const consent = await withTimeout(ads.AdsConsent.gatherConsent(), AD_CONSENT_TIMEOUT_MS, 'consent_timeout');
-          canRequestAds = consent.canRequestAds !== false;
-          logAppEvent('ads', 'consent', { canRequestAds, status: String(consent.status ?? ''), usingTestAds });
+          sdkCanRequestAds = consent.canRequestAds !== false;
+          consentEstablished = true;
+          logAppEvent('ads', 'consent', {
+            canRequestAds: sdkCanRequestAds,
+            status: String(consent.status ?? ''),
+            usingTestAds,
+            consentEstablished,
+          });
         } catch (error) {
           logAppEvent('ads', 'consent_failed', {
             message: error instanceof Error ? error.message : 'consent_error',
             usingTestAds,
+            consentEstablished: false,
           });
         }
+        const canRequestAds = resolvedCanRequestAds({ consentEstablished, sdkCanRequestAds });
 
         const testDevices = adTestDeviceIds();
         await ads.default().setRequestConfiguration({

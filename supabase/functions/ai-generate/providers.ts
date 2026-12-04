@@ -233,6 +233,22 @@ function isRetryableProviderHttp(status: number) {
   return status === 429 || status === 503 || status === 408 || status === 500 || status === 502 || status === 504;
 }
 
+const RPM_HINT =
+  /PerMinute|per[_ -]?minute|requests_per_minute|rate_limit_exceeded|RATE_LIMIT_EXCEEDED|retry[- ]after|please retry|try again in\s+\d/i;
+
+const BILLING_QUOTA_HINT =
+  /insufficient_quota|quota_limit_value"\s*:\s*"?0\b|GenerateRequestsPerDay|PerDayPerProject|daily[_ -]?quota|billing account|purchase additional quota|upgrade your (?:plan|quota)/i;
+
+/** Keep in sync with lib/ai-backoff.ts isProviderBillingQuotaExhausted. */
+export function isProviderBillingQuotaExhausted(input: { code?: string | null; message?: string | null }) {
+  const code = input.code ?? '';
+  const message = input.message ?? '';
+  const text = `${code} ${message}`;
+  if (/image_quota/i.test(code) || /Gemini image quota is used up/i.test(message)) return true;
+  if (RPM_HINT.test(text)) return false;
+  return /insufficient_quota/i.test(text) || BILLING_QUOTA_HINT.test(text);
+}
+
 async function fetchWithRetry(url: string, init: RequestInit, label: string) {
   let last: { response: Response; errText: string } | undefined;
   for (let attempt = 0; attempt <= MAX_PROVIDER_RETRIES; attempt++) {
@@ -249,10 +265,7 @@ async function fetchWithRetry(url: string, init: RequestInit, label: string) {
       status: response.status,
       durationMs: Date.now() - started,
     });
-    if (
-      isGeminiQuotaError(response.status, errText) &&
-      /exceeded your current quota|quota.*billing|billing details/i.test(errText)
-    ) {
+    if (isProviderBillingQuotaExhausted({ message: errText })) {
       break;
     }
     if (!isRetryableProviderHttp(response.status) || attempt >= MAX_PROVIDER_RETRIES) break;

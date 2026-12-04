@@ -33,7 +33,7 @@ export default function ResetPassword() {
       setDone(true);
       await signOut();
     } catch (caught) {
-      setError(userFacingError(caught, 'Unable to update your password. Request a new reset link and try again.'));
+      setError(userFacingError(caught, 'Unable to update your password. Sign in again or contact support if you cannot access the account.'));
     } finally {
       setLoading(false);
     }
