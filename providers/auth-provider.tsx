@@ -31,7 +31,6 @@ type AuthContextValue = {
   signUp: (email: string, password: string, name: string) => Promise<{ needsVerification: boolean }>;
   signInTester: () => Promise<void>;
   signInWithGoogle: () => Promise<{ cancelled: boolean }>;
-  resetPassword: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -180,10 +179,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await establish(result.session);
         }
         return { cancelled: result.cancelled };
-      },
-
-      async resetPassword(email) {
-        await authService.resetPassword(email.trim());
       },
 
       async updatePassword(password) {

@@ -67,7 +67,10 @@ describe('Google Play Billing Library 8', () => {
     const subscriptions = readFileSync(path.join(root, 'services/subscriptions.ts'), 'utf8');
     expect(subscriptions).toMatch(/Purchases\.configure/);
     expect(subscriptions).toMatch(/Purchases\.logIn/);
+    expect(formatPurchaseError({ code: '11', stage: 'offerings' })).toMatch(/offerings/);
     expect(subscriptions).toMatch(/purchasePackage/);
+    expect(subscriptions).toMatch(/getProducts/);
+    expect(subscriptions).toMatch(/purchaseStoreProduct/);
     expect(subscriptions).toMatch(/restorePurchases/);
     expect(subscriptions).not.toMatch(/BillingClient/);
     expect(subscriptions).not.toMatch(/react-native-iap/);

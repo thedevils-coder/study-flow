@@ -75,6 +75,16 @@ describe('Leo 429/503 retry and user-facing errors', () => {
     expect(partialAttempts).toBe(1);
   });
 
+  it('does not retry image quota or partial streams as a new generation', () => {
+    const apology = errorFromAiFailure({
+      httpStatus: 502,
+      code: 'image_quota',
+      message: 'Image generation is temporarily unavailable because this project’s Gemini image quota is used up. Leo text chat and PDFs still work. Please try again later.',
+    });
+    expect(isRetryableAiError(apology)).toBe(false);
+    expect(userLeoError(apology)).toMatch(/Gemini image quota is used up/);
+  });
+
   it('hides raw HTTP 429/503 from Leo chat copy', () => {
     expect(userLeoError(errorFromAiFailure({ httpStatus: 429, message: 'RESOURCE_EXHAUSTED HTTP 429' }))).toMatch(
       /lot of requests/i,
@@ -83,6 +93,15 @@ describe('Leo 429/503 retry and user-facing errors', () => {
       /temporarily unavailable/i,
     );
     expect(userLeoError(errorFromAiFailure({ httpStatus: 429, message: 'HTTP 429' }))).not.toMatch(/HTTP/);
+  });
+});
+
+describe('forgot password entry points', () => {
+  it('removes the login Forgot password action', () => {
+    const signIn = readFileSync(path.resolve(__dirname, '../app/(auth)/sign-in.tsx'), 'utf8');
+    const recover = readFileSync(path.resolve(__dirname, '../app/(auth)/recover.tsx'), 'utf8');
+    expect(signIn).not.toMatch(/Forgot password/);
+    expect(recover).toMatch(/Redirect/);
   });
 });
 

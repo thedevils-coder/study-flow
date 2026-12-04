@@ -78,9 +78,9 @@ export default function ResetPassword() {
       <Screen>
         <ScreenHeader title="Reset link expired" back />
         <Text style={[styles.copy, { color: colors.secondaryText }]}>
-          This reset link is missing or no longer valid. Request a new email and open it on this device.
+          This reset link is missing or no longer valid. Sign in with your email and password, or contact support if you cannot access the account.
         </Text>
-        <Button label="Request a new link" onPress={() => router.replace('/(auth)/recover')} />
+        <Button label="Back to sign in" onPress={() => router.replace('/(auth)/sign-in')} />
       </Screen>
     );
   }

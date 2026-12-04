@@ -1,4 +1,5 @@
 import { isAppQuotaError, isRetryableProviderStatus } from '@/lib/ai-backoff';
+import { geminiImageQuotaMessage } from '@/lib/ai-provider';
 import { AccessError, ConfigurationError } from '@/lib/errors';
 
 export class RetryableAiError extends Error {
@@ -28,6 +29,10 @@ export function stripHttpStatusLabels(message: string) {
 }
 
 export function friendlyLeoMessage(input: { httpStatus?: number; code?: string; message?: string }) {
+  const apology = geminiImageQuotaMessage();
+  if (input.code === 'image_quota' || /Gemini image quota is used up/i.test(input.message ?? '')) {
+    return apology;
+  }
   const message = stripHttpStatusLabels(input.message ?? '');
   if (isAppQuotaError(input.code, message)) {
     return message || "You've reached today's AI limit for your plan. Please try again tomorrow.";
@@ -48,6 +53,9 @@ export function errorFromAiFailure(input: {
   retryAfter?: string | null;
 }) {
   const code = input.code ?? '';
+  if (code === 'image_quota' || /Gemini image quota is used up/i.test(input.message)) {
+    return new Error(geminiImageQuotaMessage());
+  }
   const message = friendlyLeoMessage(input);
 
   if (

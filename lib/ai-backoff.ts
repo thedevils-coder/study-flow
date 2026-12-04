@@ -1,5 +1,9 @@
 export const MAX_AI_PROVIDER_RETRIES = 2;
 
+export function newAiRequestId() {
+  return `leo_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function parseRetryAfterMs(header: string | null | undefined) {
   if (!header) return undefined;
   const seconds = Number(header);
@@ -27,7 +31,10 @@ export function isRetryableProviderStatus(input: {
   message?: string | null;
 }) {
   if (isAppQuotaError(input.code, input.message)) return false;
-  if (/not_configured|unauthenticated|payment_required|conversation_forbidden|invalid_request/i.test(input.code ?? '')) {
+  if (/image_quota|image_not_configured|not_configured|unauthenticated|payment_required|conversation_forbidden|invalid_request/i.test(input.code ?? '')) {
+    return false;
+  }
+  if (/Gemini image quota is used up|exceeded your current quota|check your plan and billing/i.test(input.message ?? '')) {
     return false;
   }
   if (input.httpStatus === 429 || input.httpStatus === 503 || input.httpStatus === 408 || input.httpStatus === 502 || input.httpStatus === 504) {

@@ -15,11 +15,11 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   },
   {
     heading: 'Account creation and authentication',
-    body: 'To use Study Flow you create an account with an email address and password, or you can sign in with Google. Authentication is handled by Supabase Auth. Password reset emails and other auth messages are sent through the email provider connected to that Auth project (currently Resend) from the domain auth.getstudyflow.in. We receive the email address you use to sign in, a display name if you provide one, and the identifiers Supabase needs to keep you signed in on this device.',
+    body: 'To use Study Flow you create an account with an email address and password, or you can sign in with Google. Authentication is handled by Supabase Auth. Verification and other auth messages are sent through the email provider connected to that Auth project (currently Resend) from the domain auth.getstudyflow.in. We receive the email address you use to sign in, a display name if you provide one, and the identifiers Supabase needs to keep you signed in on this device.',
   },
   {
     heading: 'Email and account information',
-    body: 'Your email is used to sign you in, send password-recovery and verification messages, and reply when you contact support. You can add a profile photo, which is stored in Supabase Storage on your account. We do not ask for a phone number or a home address in the app.',
+    body: 'Your email is used to sign you in, send verification messages, and reply when you contact support. We do not ask for a phone number or a home address in the app.',
   },
   {
     heading: 'Study tasks, goals, focus sessions, and related data',

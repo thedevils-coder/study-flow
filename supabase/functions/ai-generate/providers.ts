@@ -249,6 +249,12 @@ async function fetchWithRetry(url: string, init: RequestInit, label: string) {
       status: response.status,
       durationMs: Date.now() - started,
     });
+    if (
+      isGeminiQuotaError(response.status, errText) &&
+      /exceeded your current quota|quota.*billing|billing details/i.test(errText)
+    ) {
+      break;
+    }
     if (!isRetryableProviderHttp(response.status) || attempt >= MAX_PROVIDER_RETRIES) break;
     const delay = retryDelayMs(attempt, response.headers.get('retry-after'));
     console.log('[ai-generate]', `${label}_retry`, { attempt, delayMs: delay });

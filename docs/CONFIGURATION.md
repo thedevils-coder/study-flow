@@ -6,7 +6,7 @@ These are account actions, not application-code gaps.
 | --- | --- | --- |
 | Supabase URL + publishable key | EAS secrets / local `.env` | Public client values only. URL is the project origin (`https://<ref>.supabase.co`), not `/rest/v1/`. Production EAS builds fail if these are missing. |
 | Google OAuth | Supabase Auth + Google Cloud | Callback is the Supabase URL; app scheme is `studyflow://` |
-| Password recovery Redirect URLs | Supabase Dashboard → Authentication → URL Configuration | Add `studyflow://reset-password`, `studyflow://`, and `studyflow:///` to Additional Redirect URLs. Site URL can stay the project site. Recovery emails use `resetPasswordForEmail({ redirectTo: studyflow://reset-password })`. Without these entries Android deep links from the email will fail. |
+| Password recovery Redirect URLs | Supabase Dashboard → Authentication → URL Configuration | The app no longer sends Forgot Password emails. Keep `studyflow://reset-password`, `studyflow://`, and `studyflow:///` in Additional Redirect URLs so older recovery emails can still open the reset screen. Do not remove unrelated Auth settings. |
 | AI_API_KEY | Supabase Edge Function secrets | Optional. OpenAI-compatible chat when set. If absent, Leo uses `GEMINI_API_KEY` for normal/fast/detailed chat, notes, quizzes, and PDF content. Never `EXPO_PUBLIC_` |
 | AI_API_URL | Edge Function secret (optional) | Defaults to `https://api.openai.com/v1/chat/completions` |
 | AI_MODEL | Edge Function secret (optional) | Deeper model. Default `gpt-4o-mini` |

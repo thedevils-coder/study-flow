@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { AD_CONSENT_TIMEOUT_MS, parseTestDeviceIds, shouldRequestAdsAfterConsent } from '@/lib/ad-runtime';
 import { adUnitLooksConfigured } from '@/lib/ad-unit';
 import { GOOGLE_TEST_AD_IDS } from '@/lib/google-test-ads';
 import {
@@ -96,7 +97,16 @@ describe('ad eligibility', () => {
     expect(provider).toMatch(/MAX_INTERSTITIAL_RETRIES/);
     expect(provider).toMatch(/logAppEvent\('ads'/);
     expect(provider).toMatch(/canRequestAds/);
+    expect(provider).toMatch(/setRequestConfiguration/);
+    expect(provider).toMatch(/AD_CONSENT_TIMEOUT_MS/);
+    expect(provider).toMatch(/usingTestAds/);
     expect(banner).toMatch(/adsReady/);
+    expect(banner).toMatch(/onLayout/);
+    expect(banner).toMatch(/width: '100%'/);
+    expect(shouldRequestAdsAfterConsent({ canRequestAds: false, usingTestAds: true })).toBe(true);
+    expect(shouldRequestAdsAfterConsent({ canRequestAds: false, usingTestAds: false })).toBe(false);
+    expect(parseTestDeviceIds('ABC123, DEF456')).toEqual(['EMULATOR', 'ABC123', 'DEF456']);
+    expect(AD_CONSENT_TIMEOUT_MS).toBe(8_000);
     expect(banner).toMatch(/MAX_BANNER_RETRIES/);
     expect(banner).toMatch(/setAttempt/);
     expect(adUnitLooksConfigured('ca-app-pub-1234567890123456/1234567890')).toBe(true);

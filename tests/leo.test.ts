@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { sanitizeArtifacts } from '@/lib/ai-artifacts';
-import { configuredSecret, DEFAULT_GEMINI_CHAT_MODEL, fallbackGeminiChatModel, extractGeminiText, extractGeminiTextFromStreamBody, formatGeminiProviderError, resolveGeminiChatModel, selectResearchProvider, selectTextChatProvider, SHUT_DOWN_GEMINI_CHAT_MODELS, summarizeGeminiError } from '@/lib/ai-provider';
+import { configuredSecret, DEFAULT_GEMINI_CHAT_MODEL, fallbackGeminiChatModel, extractGeminiText, extractGeminiTextFromStreamBody, formatGeminiProviderError, geminiImageQuotaMessage, imageActionAfterGeminiError, isGeminiQuotaError, resolveGeminiChatModel, selectResearchProvider, selectTextChatProvider, SHUT_DOWN_GEMINI_CHAT_MODELS, summarizeGeminiError } from '@/lib/ai-provider';
 import { packConversation } from '@/lib/ai-context';
 import { geminiGenerationConfig, geminiMaxOutputTokens, geminiThinkingLevel, lengthInstruction } from '@/lib/ai-length';
 import { errorFromAiFailure, isAbortLikeError, RetryableAiError, stripHttpStatusLabels, userLeoError } from '@/lib/ai-errors';
@@ -275,6 +275,24 @@ describe('artifacts, retry, streaming, and failures', () => {
     expect(userLeoError(errorFromAiFailure({ httpStatus: 429, code: 'provider_error', message: 'HTTP 429' }))).not.toMatch(/HTTP/);
     expect(userLeoError(errorFromAiFailure({ httpStatus: 503, code: 'provider_error', message: 'HTTP 503' }))).not.toMatch(/HTTP/);
     expect(stripHttpStatusLabels('Gemini failed — HTTP 503 (HTTP 503, provider_error)')).not.toMatch(/HTTP/);
+
+    const apology = geminiImageQuotaMessage();
+    expect(apology).toMatch(/Gemini image quota is used up/);
+    expect(apology).toMatch(/Leo text chat and PDFs still work/);
+    expect(isGeminiQuotaError(429, '{"error":{"message":"You exceeded your current quota"}}')).toBe(true);
+    expect(imageActionAfterGeminiError({ httpStatus: 429, raw: 'quota billing', openaiImageKey: null })).toBe(
+      'quota_unavailable',
+    );
+    const quotaError = errorFromAiFailure({
+      httpStatus: 200,
+      code: 'image_quota',
+      message: formatGeminiProviderError(apology, { httpStatus: 429, message: 'RESOURCE_EXHAUSTED HTTP 429' }),
+    });
+    expect(quotaError).not.toBeInstanceOf(RetryableAiError);
+    expect(quotaError.message).toBe(apology);
+    expect(userLeoError(quotaError)).toBe(apology);
+    expect(userLeoError(quotaError)).not.toMatch(/HTTP/);
+
 
     const network = await parseFunctionsInvokeFailure({
       error: { message: 'Failed to send a request to the Edge Function', context: { status: undefined } },
