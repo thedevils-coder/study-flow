@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isAppQuotaError,
+  isProviderBillingQuotaExhausted,
   isRetryableProviderStatus,
   MAX_AI_PROVIDER_RETRIES,
   parseRetryAfterMs,
@@ -30,6 +31,33 @@ describe('Leo 429/503 retry and user-facing errors', () => {
     expect(isRetryableProviderStatus({ httpStatus: 429, code: 'rate_limited' })).toBe(false);
     expect(isRetryableProviderStatus({ httpStatus: 429, code: 'provider_error' })).toBe(true);
     expect(isRetryableProviderStatus({ httpStatus: 503, code: 'provider_error' })).toBe(true);
+    expect(
+      isRetryableProviderStatus({
+        httpStatus: 429,
+        code: 'provider_error',
+        message: 'You exceeded your current quota, please check your plan and billing details. RESOURCE_EXHAUSTED',
+      }),
+    ).toBe(true);
+    expect(
+      isRetryableProviderStatus({
+        httpStatus: 429,
+        code: 'provider_error',
+        message: 'RATE_LIMIT_EXCEEDED GenerateRequestsPerMinutePerProjectPerModel',
+      }),
+    ).toBe(true);
+    expect(
+      isRetryableProviderStatus({
+        httpStatus: 429,
+        code: 'insufficient_quota',
+        message: 'You exceeded your current quota, please check your plan and billing details.',
+      }),
+    ).toBe(false);
+    expect(
+      isRetryableProviderStatus({
+        httpStatus: 429,
+        message: 'quota_limit": "GenerateRequestsPerDayPerProjectPerModel"',
+      }),
+    ).toBe(false);
 
     let attempts = 0;
     const ok = await runWithProviderRetry(
@@ -75,6 +103,31 @@ describe('Leo 429/503 retry and user-facing errors', () => {
     expect(partialAttempts).toBe(1);
   });
 
+  it('does not retry image quota or partial streams as a new generation', () => {
+    const apology = errorFromAiFailure({
+      httpStatus: 502,
+      code: 'image_quota',
+      message: 'Image generation is temporarily unavailable because this project’s Gemini image quota is used up. Leo text chat and PDFs still work. Please try again later.',
+    });
+    expect(isRetryableAiError(apology)).toBe(false);
+    expect(userLeoError(apology)).toMatch(/Gemini image quota is used up/);
+    expect(isProviderBillingQuotaExhausted({ code: 'image_quota', message: apology.message })).toBe(true);
+    expect(
+      isProviderBillingQuotaExhausted({
+        message: 'You exceeded your current quota, please check your plan and billing details.',
+      }),
+    ).toBe(false);
+    expect(
+      isProviderBillingQuotaExhausted({
+        code: 'insufficient_quota',
+        message: 'You exceeded your current quota, please check your plan and billing details.',
+      }),
+    ).toBe(true);
+    const providers = readFileSync(path.resolve(__dirname, '../supabase/functions/ai-generate/providers.ts'), 'utf8');
+    expect(providers).toMatch(/isProviderBillingQuotaExhausted/);
+    expect(providers).not.toMatch(/isGeminiQuotaError\(response\.status, errText\) &&/);
+  });
+
   it('hides raw HTTP 429/503 from Leo chat copy', () => {
     expect(userLeoError(errorFromAiFailure({ httpStatus: 429, message: 'RESOURCE_EXHAUSTED HTTP 429' }))).toMatch(
       /lot of requests/i,
@@ -83,6 +136,15 @@ describe('Leo 429/503 retry and user-facing errors', () => {
       /temporarily unavailable/i,
     );
     expect(userLeoError(errorFromAiFailure({ httpStatus: 429, message: 'HTTP 429' }))).not.toMatch(/HTTP/);
+  });
+});
+
+describe('forgot password entry points', () => {
+  it('removes the login Forgot password action', () => {
+    const signIn = readFileSync(path.resolve(__dirname, '../app/(auth)/sign-in.tsx'), 'utf8');
+    const recover = readFileSync(path.resolve(__dirname, '../app/(auth)/recover.tsx'), 'utf8');
+    expect(signIn).not.toMatch(/Forgot password/);
+    expect(recover).toMatch(/Redirect/);
   });
 });
 

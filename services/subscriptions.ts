@@ -1,7 +1,14 @@
 import { Platform } from 'react-native';
 import Purchases, { type CustomerInfo } from 'react-native-purchases';
 
-import { formatPurchaseError, isAndroidPlayBillingKey, purchaseErrorCode } from '@/lib/billing-errors';
+import {
+  attachBillingStage,
+  formatPurchaseError,
+  isAndroidPlayBillingKey,
+  purchaseErrorCode,
+  purchaseUnderlyingMessage,
+  type BillingStage,
+} from '@/lib/billing-errors';
 import { findPackage, packagesFromOfferings } from '@/lib/billing-packages';
 import { isRevenueCatConfigured, publicConfig } from '@/lib/config';
 import { logAppEvent } from '@/lib/diagnostics';
@@ -50,6 +57,14 @@ export function subscriptionFromCustomerInfo(info: CustomerInfo): SubscriptionSn
   };
 }
 
+function logBillingFailure(stage: BillingStage, error: unknown, extra?: Record<string, unknown>) {
+  logAppEvent('billing', `${stage}_failed`, {
+    code: purchaseErrorCode(error),
+    underlying: purchaseUnderlyingMessage(error),
+    ...extra,
+  });
+}
+
 export async function configurePurchases(appUserId: string) {
   if (configured || Platform.OS === 'web' || !isRevenueCatConfigured(Platform.OS)) return;
   const apiKey =
@@ -59,26 +74,33 @@ export async function configurePurchases(appUserId: string) {
     logAppEvent('billing', 'configure_start', {
       platform: Platform.OS,
       keyPrefix: apiKey.slice(0, 5),
+      keyLength: apiKey.trim().length,
       androidKeyOk: Platform.OS !== 'android' || isAndroidPlayBillingKey(apiKey),
     });
     Purchases.configure({ apiKey, appUserID: appUserId });
     try {
       await Purchases.logIn(appUserId);
     } catch (error) {
-      logAppEvent('billing', 'login_failed', { code: purchaseErrorCode(error) });
+      logBillingFailure('login', error);
+    }
+    try {
+      await Purchases.getCustomerInfo();
+    } catch (error) {
+      logBillingFailure('configure', error);
     }
     configured = true;
     logAppEvent('billing', 'configured');
   } catch (error) {
-    logAppEvent('billing', 'configure_failed', { code: purchaseErrorCode(error) });
+    logBillingFailure('configure', error);
     configured = false;
   }
 }
 
 export const isPurchasesReady = () => configured;
 
-function rethrowPurchase(error: unknown): never {
-  logAppEvent('billing', 'purchase_failed', { code: purchaseErrorCode(error) });
+function rethrowPurchase(error: unknown, stage: BillingStage): never {
+  attachBillingStage(error, stage);
+  logBillingFailure(stage, error);
   throw new Error(formatPurchaseError(error));
 }
 
@@ -92,25 +114,45 @@ export async function purchaseProduct(productId: ProductId) {
     );
   }
 
+  let packages;
   try {
     const offerings = await Purchases.getOfferings();
-    const packages = packagesFromOfferings(offerings);
+    packages = packagesFromOfferings(offerings);
     logAppEvent('billing', 'offerings', {
       current: Boolean(offerings.current),
       packageCount: packages.length,
       productId,
+      identifiers: packages.map((item) => item.product.identifier).slice(0, 8).join(','),
     });
-    const pkg = findPackage(packages, productId);
-    if (!pkg) {
-      throw new Error(
-        'This Pro plan is not available from Google Play on this account yet. Confirm the monthly and yearly products are active, then restore or try again.',
-      );
-    }
+  } catch (error) {
+    rethrowPurchase(error, 'offerings');
+  }
 
+  const pkg = findPackage(packages, productId);
+  if (!pkg) {
+    try {
+      const products = await Purchases.getProducts([productId]);
+      const product = products.find(
+        (item) => item.identifier === productId || item.identifier.includes(productId),
+      );
+      logAppEvent('billing', 'products', { productId, count: products.length, found: Boolean(product) });
+      if (!product) {
+        throw new Error(
+          'This Pro plan is not available from Google Play on this account yet. Confirm the monthly and yearly products are active, then restore or try again.',
+        );
+      }
+      const result = await Purchases.purchaseStoreProduct(product);
+      return subscriptionFromCustomerInfo(result.customerInfo);
+    } catch (error) {
+      rethrowPurchase(error, purchaseErrorCode(error) ? 'products' : 'purchase');
+    }
+  }
+
+  try {
     const result = await Purchases.purchasePackage(pkg);
     return subscriptionFromCustomerInfo(result.customerInfo);
   } catch (error) {
-    rethrowPurchase(error);
+    rethrowPurchase(error, 'purchase');
   }
 }
 
@@ -121,7 +163,7 @@ export async function restorePurchases() {
   try {
     return subscriptionFromCustomerInfo(await Purchases.restorePurchases());
   } catch (error) {
-    rethrowPurchase(error);
+    rethrowPurchase(error, 'restore');
   }
 }
 

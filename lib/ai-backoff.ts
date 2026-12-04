@@ -1,5 +1,9 @@
 export const MAX_AI_PROVIDER_RETRIES = 2;
 
+export function newAiRequestId() {
+  return `leo_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function parseRetryAfterMs(header: string | null | undefined) {
   if (!header) return undefined;
   const seconds = Number(header);
@@ -21,15 +25,39 @@ export function isAppQuotaError(code?: string | null, message?: string | null) {
   return code === 'rate_limited' || /today’s \d+-generation|today's \d+-generation|AI limit/i.test(message ?? '');
 }
 
+const RPM_HINT =
+  /PerMinute|per[_ -]?minute|requests_per_minute|rate_limit_exceeded|RATE_LIMIT_EXCEEDED|retry[- ]after|please retry|try again in\s+\d/i;
+
+const BILLING_QUOTA_HINT =
+  /insufficient_quota|quota_limit_value"\s*:\s*"?0\b|GenerateRequestsPerDay|PerDayPerProject|daily[_ -]?quota|billing account|purchase additional quota|upgrade your (?:plan|quota)/i;
+
+/**
+ * Billing/plan exhaustion is not a short retry. Temporary RPM 429s often reuse
+ * Gemini's generic "exceeded your current quota / billing details" sentence, so
+ * that text alone is not treated as exhausted quota.
+ */
+export function isProviderBillingQuotaExhausted(input: {
+  code?: string | null;
+  message?: string | null;
+}) {
+  const code = input.code ?? '';
+  const message = input.message ?? '';
+  const text = `${code} ${message}`;
+  if (/image_quota/i.test(code) || /Gemini image quota is used up/i.test(message)) return true;
+  if (RPM_HINT.test(text)) return false;
+  return /insufficient_quota/i.test(text) || BILLING_QUOTA_HINT.test(text);
+}
+
 export function isRetryableProviderStatus(input: {
   httpStatus?: number;
   code?: string | null;
   message?: string | null;
 }) {
   if (isAppQuotaError(input.code, input.message)) return false;
-  if (/not_configured|unauthenticated|payment_required|conversation_forbidden|invalid_request/i.test(input.code ?? '')) {
+  if (/image_quota|image_not_configured|not_configured|unauthenticated|payment_required|conversation_forbidden|invalid_request/i.test(input.code ?? '')) {
     return false;
   }
+  if (isProviderBillingQuotaExhausted(input)) return false;
   if (input.httpStatus === 429 || input.httpStatus === 503 || input.httpStatus === 408 || input.httpStatus === 502 || input.httpStatus === 504) {
     return true;
   }

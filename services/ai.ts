@@ -2,7 +2,7 @@ import { AccessError, ConfigurationError, isMissingRelationError } from '@/lib/e
 import { generationBelongsToUser } from '@/lib/leo-isolation';
 import { sanitizeArtifacts } from '@/lib/ai-artifacts';
 import { packConversation } from '@/lib/ai-context';
-import { MAX_AI_PROVIDER_RETRIES, runWithProviderRetry } from '@/lib/ai-backoff';
+import { MAX_AI_PROVIDER_RETRIES, newAiRequestId, runWithProviderRetry } from '@/lib/ai-backoff';
 import { errorFromAiFailure, isAbortLikeError, isRetryableAiError, RetryableAiError } from '@/lib/ai-errors';
 import { logAppEvent } from '@/lib/diagnostics';
 import { formatGeminiProviderError } from '@/lib/ai-provider';
@@ -112,19 +112,23 @@ async function readSse(
     signal?: AbortSignal;
   },
 ): Promise<GenerateSuccess> {
-  const failFromPayload = (data: Record<string, unknown>, status?: number): never => {
+    const failFromPayload = (data: Record<string, unknown>, status?: number): never => {
     const details = data.details && typeof data.details === 'object' ? (data.details as Record<string, unknown>) : null;
+    const code = typeof data.code === 'string' ? data.code : undefined;
     const generic =
       (typeof data.error === 'string' && data.error) ||
       (typeof data.message === 'string' && data.message) ||
       "Leo couldn't complete that request. Please try again.";
     throw errorFromAiFailure({
-      httpStatus: status,
-      code: typeof data.code === 'string' ? data.code : undefined,
-      message: formatGeminiProviderError(generic, {
-        httpStatus: typeof details?.httpStatus === 'number' ? details.httpStatus : status,
-        message: typeof details?.message === 'string' ? details.message : undefined,
-      }),
+      httpStatus: code === 'image_quota' ? 502 : status,
+      code,
+      message:
+        code === 'image_quota'
+          ? generic
+          : formatGeminiProviderError(generic, {
+              httpStatus: typeof details?.httpStatus === 'number' ? details.httpStatus : status,
+              message: typeof details?.message === 'string' ? details.message : undefined,
+            }),
     });
   };
 
@@ -375,6 +379,7 @@ export const aiService = {
 
     const timeout = withTimeoutSignal(input.signal);
     let receivedDelta = false;
+    const requestId = newAiRequestId();
     try {
       return await runWithProviderRetry(async () => {
         let response: Response;
@@ -386,6 +391,7 @@ export const aiService = {
               apikey: publicConfig.supabasePublishableKey,
               'Content-Type': 'application/json',
               Accept: 'text/event-stream',
+              'x-request-id': requestId,
             },
             body: JSON.stringify(body),
             signal: timeout.signal,
@@ -456,7 +462,13 @@ export const aiService = {
         isRetryable: isRetryableAiError,
         retryAfter: (error) => (error instanceof RetryableAiError ? error.retryAfter : undefined),
         onEvent: (event, details) =>
-          logAppEvent('ai', event, { ...details, stream: true, interrupted: receivedDelta, maxRetries: MAX_AI_PROVIDER_RETRIES }),
+          logAppEvent('ai', event, {
+            ...details,
+            requestId,
+            stream: true,
+            interrupted: receivedDelta,
+            maxRetries: MAX_AI_PROVIDER_RETRIES,
+          }),
       });
     } finally {
       timeout.cleanup();

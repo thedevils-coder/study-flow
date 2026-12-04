@@ -61,6 +61,7 @@ module.exports = ({ config }) => {
         iosAppId: publicString('EXPO_PUBLIC_ADMOB_IOS_APP_ID'),
         iosBanner: publicString('EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID'),
         iosInterstitial: publicString('EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID'),
+        testDeviceIds: publicString('EXPO_PUBLIC_ADMOB_TEST_DEVICE_IDS'),
       }
     : {
         useProductionIds: false,
@@ -70,6 +71,7 @@ module.exports = ({ config }) => {
         iosAppId: GOOGLE_TEST_AD_IDS.iosAppId,
         iosBanner: GOOGLE_TEST_AD_IDS.iosBanner,
         iosInterstitial: GOOGLE_TEST_AD_IDS.iosInterstitial,
+        testDeviceIds: publicString('EXPO_PUBLIC_ADMOB_TEST_DEVICE_IDS'),
       };
 
   return {

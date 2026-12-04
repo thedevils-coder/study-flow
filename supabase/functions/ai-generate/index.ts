@@ -20,7 +20,7 @@ import {
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info, accept',
+  'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info, accept, x-request-id',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
@@ -50,8 +50,8 @@ type Attachment = { name?: string; mime?: string; kind?: string; dataBase64?: st
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...cors } });
 
-const fail = (status: number, error: string, code: string, details?: Record<string, unknown>) =>
-  json({ success: false, error, code, details, responseType: 'error' }, status);
+const fail = (status: number, error: string, code: string, details?: Record<string, unknown>, requestId?: string) =>
+  json({ success: false, error, code, details, responseType: 'error', requestId }, status);
 
 function detectDetailLevel(prompt: string, fallback: DetailLevel = 'balanced'): DetailLevel {
   const text = prompt.trim();
@@ -225,8 +225,14 @@ const sendSse = (event: string, data: unknown) =>
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  const requestId = request.headers.get('x-request-id')?.trim() || crypto.randomUUID();
   const payload = await request.json().catch(() => ({}));
   const wantsStream = Boolean(payload.stream) || /text\/event-stream/i.test(request.headers.get('accept') || '');
+  console.log('[ai-generate]', 'start', {
+    requestId,
+    stream: wantsStream,
+    kind: typeof payload.kind === 'string' ? payload.kind : '',
+  });
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
@@ -661,6 +667,7 @@ Deno.serve(async (request) => {
                   code: err.code ?? 'unhandled_error',
                   details: err.details,
                   responseType: 'error',
+                  requestId,
                 }),
               );
               controller.close();
@@ -686,7 +693,7 @@ Deno.serve(async (request) => {
     const status = err.status ?? (error instanceof ProviderError ? error.status : 500);
     const code = err.code ?? 'unhandled_error';
     const message = (err.message || "Leo couldn't complete that request. Please try again.").replace(/sk-[A-Za-z0-9_-]+/g, '[redacted]');
-    return fail(status, message, code, err.details as Record<string, unknown> | undefined);
+    return fail(status, message, code, err.details as Record<string, unknown> | undefined, requestId);
   } finally {
     if (!streamingResponse) await releaseHold();
   }

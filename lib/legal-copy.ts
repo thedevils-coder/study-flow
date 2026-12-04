@@ -6,7 +6,7 @@ export type LegalSection = {
 };
 
 export const PRIVACY_LAST_UPDATED = '3 December 2026';
-export const TERMS_LAST_UPDATED = '3 December 2026';
+export const TERMS_LAST_UPDATED = '4 December 2026';
 
 export const PRIVACY_SECTIONS: LegalSection[] = [
   {
@@ -15,11 +15,11 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   },
   {
     heading: 'Account creation and authentication',
-    body: 'To use Study Flow you create an account with an email address and password, or you can sign in with Google. Authentication is handled by Supabase Auth. Password reset emails and other auth messages are sent through the email provider connected to that Auth project (currently Resend) from the domain auth.getstudyflow.in. We receive the email address you use to sign in, a display name if you provide one, and the identifiers Supabase needs to keep you signed in on this device.',
+    body: 'To use Study Flow you create an account with an email address and password, or you can sign in with Google. Authentication is handled by Supabase Auth. Verification and other auth messages are sent through the email provider connected to that Auth project (currently Resend) from the domain auth.getstudyflow.in. We receive the email address you use to sign in, a display name if you provide one, and the identifiers Supabase needs to keep you signed in on this device.',
   },
   {
     heading: 'Email and account information',
-    body: 'Your email is used to sign you in, send password-recovery and verification messages, and reply when you contact support. You can add a profile photo, which is stored in Supabase Storage on your account. We do not ask for a phone number or a home address in the app.',
+    body: 'Your email is used to sign you in, send verification messages, and reply when you contact support. We do not ask for a phone number or a home address in the app.',
   },
   {
     heading: 'Study tasks, goals, focus sessions, and related data',
@@ -86,7 +86,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   },
   {
     heading: 'Accounts',
-    body: 'You are responsible for the email and password you use, for activity on your account, and for keeping the reset link private. Choose a password that is at least 8 characters. Do not share sign-in details. Tell us if you think someone else is using your account.',
+    body: 'You are responsible for the email and password you use and for activity on your account. Choose a password that is at least 8 characters. Do not share sign-in details. Tell us if you think someone else is using your account.',
   },
   {
     heading: 'Acceptable and prohibited use',

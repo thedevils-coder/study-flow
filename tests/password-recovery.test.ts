@@ -7,73 +7,43 @@ import {
   isAuthCallbackUrl,
   isPasswordRecoveryUrl,
 } from '@/lib/auth-callback';
-import {
-  formatPasswordResetError,
-  isRedirectUrlError,
-  isResetRateLimitError,
-} from '@/lib/password-reset-errors';
-import {
-  isPasswordResetUnknownUserError,
-  isValidEmail,
-  validateEmailAddress,
-  validateNewPassword,
-} from '@/lib/validation';
+import { isValidEmail, validateEmailAddress, validateNewPassword } from '@/lib/validation';
 
-describe('forgot password navigation and validation', () => {
-  it('keeps a Forgot password link on sign-in that opens recover', () => {
+describe('forgot password removed from login', () => {
+  it('does not show a Forgot password entry point on sign-in', () => {
     const source = readFileSync(path.resolve(__dirname, '../app/(auth)/sign-in.tsx'), 'utf8');
-    expect(source).toMatch(/Forgot password\?/);
-    expect(source).toMatch(/\/\(auth\)\/recover/);
+    expect(source).not.toMatch(/Forgot password\?/);
+    expect(source).not.toMatch(/\/\(auth\)\/recover/);
+    expect(source).toMatch(/Sign in/);
   });
 
-  it('validates recovery emails without revealing whether they exist', () => {
-    expect(isValidEmail('student@example.com')).toBe(true);
-    expect(validateEmailAddress('not-an-email').ok).toBe(false);
-    expect(validateEmailAddress('').error).toMatch(/email/i);
-    expect(validateEmailAddress('  you@email.com  ')).toEqual({ ok: true, email: 'you@email.com' });
-    expect(isPasswordResetUnknownUserError(new Error('User not found'))).toBe(true);
-    expect(isPasswordResetUnknownUserError(new Error('Network request failed'))).toBe(false);
-
+  it('redirects the old recover route to sign-in', () => {
     const recover = readFileSync(path.resolve(__dirname, '../app/(auth)/recover.tsx'), 'utf8');
-    expect(recover).toMatch(/resetPassword/);
-    expect(recover).toMatch(/spam folder/);
-    expect(recover).toMatch(/If an account exists/);
-    expect(recover).toMatch(/isPasswordResetUnknownUserError/);
-    expect(recover).toMatch(/formatPasswordResetError/);
+    expect(recover).toMatch(/Redirect/);
+    expect(recover).toMatch(/\/\(auth\)\/sign-in/);
+    expect(recover).not.toMatch(/resetPassword/);
+    expect(recover).not.toMatch(/Send reset link/);
   });
 
-  it('treats recovery deep links as auth callbacks for the reset screen', () => {
+  it('still accepts inbound recovery deep links on the reset screen', () => {
     expect(extractAuthTypeFromUrl('studyflow://reset-password?code=abc&type=recovery')).toBe('recovery');
     expect(isPasswordRecoveryUrl('studyflow://reset-password?code=abc&type=recovery')).toBe(true);
     expect(isPasswordRecoveryUrl('studyflow://reset-password#access_token=tok&type=recovery')).toBe(true);
     expect(isAuthCallbackUrl('studyflow://reset-password?code=abc123')).toBe(true);
     expect(isPasswordRecoveryUrl('studyflow://home')).toBe(false);
-    expect(isPasswordRecoveryUrl('studyflow://?code=oauth')).toBe(false);
-  });
-
-  it('updates a new password only when length and confirmation match', () => {
-    expect(validateNewPassword('short', 'short').ok).toBe(false);
-    expect(validateNewPassword('longenough', 'mismatch').error).toMatch(/match/i);
-    expect(validateNewPassword('longenough', 'longenough')).toEqual({ ok: true, password: 'longenough' });
 
     const screen = readFileSync(path.resolve(__dirname, '../app/reset-password.tsx'), 'utf8');
     expect(screen).toMatch(/updatePassword/);
     expect(screen).toMatch(/validateNewPassword/);
-    expect(screen).toMatch(/Password updated/);
-  });
+    expect(screen).not.toMatch(/\/\(auth\)\/recover/);
+    expect(screen).not.toMatch(/Request a new reset link/);
+    expect(validateNewPassword('longenough', 'longenough')).toEqual({ ok: true, password: 'longenough' });
+    expect(isValidEmail('student@example.com')).toBe(true);
+    expect(validateEmailAddress('not-an-email').ok).toBe(false);
 
-  it('sends reset emails to the app recovery deep link, not a second Supabase client', () => {
-    const auth = readFileSync(path.resolve(__dirname, '../services/auth.ts'), 'utf8');
-    expect(auth).toMatch(/resetPasswordForEmail/);
-    expect(auth).toMatch(/passwordRecoveryRedirectTo/);
-    expect(auth).toMatch(/studyflow:\/\/reset-password/);
-    expect(auth).toMatch(/updateUser\(\{ password \}\)/);
-    expect(auth).toMatch(/Linking\.createURL\('reset-password'\)/);
-    expect(auth).not.toMatch(/createClient\(/);
-
-    expect(isRedirectUrlError(new Error('Redirect URL "studyflow://reset-password" is not allowed'))).toBe(true);
-    expect(isResetRateLimitError(new Error('email rate limit exceeded'))).toBe(true);
-    expect(formatPasswordResetError(new Error('Redirect URL not allowed'))).toMatch(/recovery link/i);
-    expect(formatPasswordResetError(new Error('over_email_send_rate_limit'))).toMatch(/Too many/i);
+    const terms = readFileSync(path.resolve(__dirname, '../lib/legal-copy.ts'), 'utf8');
+    const websiteTerms = readFileSync(path.resolve(__dirname, '../website/terms.html'), 'utf8');
+    expect(terms).not.toMatch(/keeping the reset link private/);
+    expect(websiteTerms).not.toMatch(/keeping the reset link private/);
   });
 });

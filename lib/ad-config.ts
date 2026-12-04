@@ -1,3 +1,5 @@
+import { parseTestDeviceIds } from '@/lib/ad-runtime';
+import { isGoogleTestAdId } from '@/lib/ad-unit';
 import { extraRecord, extraString, readExpoExtra } from '@/lib/expo-extra';
 import { expoPublicEnv } from '@/lib/expo-public-env';
 
@@ -35,4 +37,12 @@ export function interstitialAdUnitId(platform: 'android' | 'ios' | 'web' | strin
   return extraAdString('androidInterstitial') || expoPublicEnv.admobAndroidInterstitialUnitId;
 }
 
-export { adUnitLooksConfigured } from '@/lib/ad-unit';
+export { adUnitLooksConfigured, isGoogleTestAdId } from '@/lib/ad-unit';
+
+export function adTestDeviceIds() {
+  return parseTestDeviceIds(extraAdString('testDeviceIds'));
+}
+
+export function usingGoogleTestAds(platform: 'android' | 'ios' | 'web' | string) {
+  return isGoogleTestAdId(bannerAdUnitId(platform)) && isGoogleTestAdId(interstitialAdUnitId(platform));
+}

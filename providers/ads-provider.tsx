@@ -1,8 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
-import { interstitialAdUnitId } from '@/lib/ad-config';
+import { adTestDeviceIds, interstitialAdUnitId, usingGoogleTestAds } from '@/lib/ad-config';
+import { AD_CONSENT_TIMEOUT_MS, resolvedCanRequestAds, shouldRequestAdsAfterConsent } from '@/lib/ad-runtime';
 import { AD_INTERSTITIAL_COOLDOWN_MS, canShowInterstitial } from '@/lib/ads-policy';
+import { withTimeout } from '@/lib/async-timeout';
 import { logAppEvent } from '@/lib/diagnostics';
 import { shouldShowAds } from '@/lib/plans';
 import { useAuth } from '@/providers/auth-provider';
@@ -47,7 +49,7 @@ export function AdsProvider({ children }: { children: React.ReactNode }) {
     const unitId = interstitialAdUnitId(Platform.OS);
     logAppEvent('ads', 'interstitial_load_start', {
       configured: Boolean(unitId),
-      test: unitId.includes('3940256099942544'),
+      test: usingGoogleTestAds(Platform.OS),
     });
     const interstitial = ads.InterstitialAd.createForAdRequest(unitId, {});
     interstitial.addAdEventListener(ads.AdEventType.LOADED, () => {
@@ -63,8 +65,10 @@ export function AdsProvider({ children }: { children: React.ReactNode }) {
     });
     interstitial.addAdEventListener(ads.AdEventType.ERROR, (error) => {
       loadedRef.current = false;
+      const details = error as Error & { code?: unknown };
       logAppEvent('ads', 'interstitial_failed', {
-        code: typeof error === 'object' && error && 'code' in error ? String((error as { code?: unknown }).code ?? '') : '',
+        code: String(details.code ?? ''),
+        message: String(details.message ?? '').slice(0, 120),
         retry: retryCountRef.current,
       });
       if (cancelledRef.current || retryCountRef.current >= MAX_INTERSTITIAL_RETRIES) return;
@@ -91,23 +95,42 @@ export function AdsProvider({ children }: { children: React.ReactNode }) {
       try {
         const ads = await import('react-native-google-mobile-ads');
         adsModuleRef.current = ads;
-        let canRequestAds = true;
+        const usingTestAds = usingGoogleTestAds(Platform.OS);
+        let consentEstablished = false;
+        let sdkCanRequestAds = false;
         try {
-          await ads.AdsConsent.requestInfoUpdate();
-          const consent = await ads.AdsConsent.gatherConsent();
-          canRequestAds = consent.canRequestAds !== false;
-          logAppEvent('ads', 'consent', { canRequestAds, status: String(consent.status ?? '') });
+          await withTimeout(ads.AdsConsent.requestInfoUpdate(), AD_CONSENT_TIMEOUT_MS, 'consent_info_timeout');
+          const consent = await withTimeout(ads.AdsConsent.gatherConsent(), AD_CONSENT_TIMEOUT_MS, 'consent_timeout');
+          sdkCanRequestAds = consent.canRequestAds !== false;
+          consentEstablished = true;
+          logAppEvent('ads', 'consent', {
+            canRequestAds: sdkCanRequestAds,
+            status: String(consent.status ?? ''),
+            usingTestAds,
+            consentEstablished,
+          });
         } catch (error) {
           logAppEvent('ads', 'consent_failed', {
             message: error instanceof Error ? error.message : 'consent_error',
+            usingTestAds,
+            consentEstablished: false,
           });
         }
+        const canRequestAds = resolvedCanRequestAds({ consentEstablished, sdkCanRequestAds });
+
+        const testDevices = adTestDeviceIds();
+        await ads.default().setRequestConfiguration({
+          testDeviceIdentifiers: testDevices,
+        });
         const init = await ads.default().initialize();
         logAppEvent('ads', 'initialized', {
           adapterCount: Array.isArray(init) ? init.length : undefined,
+          usingTestAds,
+          testDeviceCount: testDevices.length,
         });
         if (cancelledRef.current) return;
-        if (!canRequestAds) {
+        const allow = shouldRequestAdsAfterConsent({ canRequestAds, usingTestAds });
+        if (!allow) {
           logAppEvent('ads', 'blocked_by_consent');
           return;
         }
