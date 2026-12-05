@@ -1,8 +1,4 @@
-const CODE_RE = /(?:^|[^\d-])(-?\d{1,2})(?:[^\d]|$)/;
-
-export type BillingStage = 'configure' | 'login' | 'offerings' | 'products' | 'purchase' | 'restore';
-
-export type PlayBillingKeyKind = 'goog' | 'appl' | 'test' | 'missing' | 'other';
+export type BillingStage = 'configure' | 'products' | 'purchase' | 'restore' | 'verify';
 
 export class BillingFailure extends Error {
   readonly code: string;
@@ -29,8 +25,30 @@ export class BillingFailure extends Error {
   }
 }
 
+export class PurchaseCancelledError extends Error {
+  constructor() {
+    super('Purchase cancelled.');
+    this.name = 'PurchaseCancelledError';
+  }
+}
+
+export class PurchasePendingError extends Error {
+  constructor() {
+    super('This purchase is pending. Access unlocks after Google Play completes payment.');
+    this.name = 'PurchasePendingError';
+  }
+}
+
+const CODE_RE = /(?:^|[^\d-])(-?\d{1,2})(?:[^\d]|$)/;
+
 export function purchaseErrorCode(error: unknown): string {
-  if (!error || typeof error !== 'object') return '';
+  if (!error || typeof error !== 'object') {
+    if (error instanceof Error) {
+      const match = error.message.match(/code[:\s]+(-?\d+)/i) || error.message.match(CODE_RE);
+      return match?.[1] ?? '';
+    }
+    return '';
+  }
   const value = error as { code?: unknown; userInfo?: { readableErrorCode?: string } };
   if (typeof value.code === 'number' || typeof value.code === 'string') return String(value.code);
   if (typeof value.userInfo?.readableErrorCode === 'string') return value.userInfo.readableErrorCode;
@@ -60,11 +78,10 @@ export function billingStage(error: unknown): BillingStage | '' {
   if (!error || typeof error !== 'object') return '';
   const stage = (error as { stage?: unknown }).stage;
   return stage === 'configure' ||
-    stage === 'login' ||
-    stage === 'offerings' ||
     stage === 'products' ||
     stage === 'purchase' ||
-    stage === 'restore'
+    stage === 'restore' ||
+    stage === 'verify'
     ? stage
     : '';
 }
@@ -76,31 +93,13 @@ export function attachBillingStage(error: unknown, stage: BillingStage) {
   return error;
 }
 
-export function playBillingKeyKind(apiKey: string | null | undefined): PlayBillingKeyKind {
-  const value = String(apiKey ?? '').trim();
-  if (!value) return 'missing';
-  if (value.startsWith('goog_')) return 'goog';
-  if (value.startsWith('appl_')) return 'appl';
-  if (value.startsWith('test_')) return 'test';
-  return 'other';
-}
-
-export function isAndroidPlayBillingKey(apiKey: string) {
-  return playBillingKeyKind(apiKey) === 'goog';
-}
-
-export function isInvalidCredentialsError(error: unknown) {
-  const code = purchaseErrorCode(error).replace(/^-/, '');
-  const readable = purchaseReadableCode(error);
-  return code === '11' || /INVALID_CREDENTIALS/i.test(readable);
-}
-
 export function valueToSafeBillingText(value: string) {
   return value
-    .replace(/goog_[A-Za-z0-9_-]+/gi, 'goog_[redacted]')
-    .replace(/appl_[A-Za-z0-9_-]+/gi, 'appl_[redacted]')
-    .replace(/test_[A-Za-z0-9_-]+/gi, 'test_[redacted]')
+    .replace(/goog_[A-Za-z0-9_-]+/gi, '[redacted]')
+    .replace(/appl_[A-Za-z0-9_-]+/gi, '[redacted]')
+    .replace(/test_[A-Za-z0-9_-]+/gi, '[redacted]')
     .replace(/sk_(live|test)_[A-Za-z0-9_-]+/gi, '[redacted]')
+    .replace(/-----BEGIN[\s\S]+?-----\s*$/gim, '[redacted]')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 180);
@@ -112,14 +111,36 @@ function originalPurchaseMessage(error: unknown) {
   return '';
 }
 
-/**
- * Play purchase errors currently surface through RevenueCat.
- * Code 11 / -11 is INVALID_CREDENTIALS from that SDK, not a
- * Google Play BillingClient response code (those are -3..12 without -11).
- */
+export function isUserCancelledPurchase(error: unknown) {
+  if (error instanceof PurchaseCancelledError) return true;
+  const code = purchaseErrorCode(error).toLowerCase();
+  const readable = purchaseReadableCode(error).toLowerCase();
+  return (
+    code === '1' ||
+    code.includes('user-cancelled') ||
+    code.includes('user_cancelled') ||
+    readable.includes('user-cancelled') ||
+    readable.includes('user cancelled')
+  );
+}
+
+export function isPendingPurchase(error: unknown) {
+  if (error instanceof PurchasePendingError) return true;
+  const code = purchaseErrorCode(error).toLowerCase();
+  return code.includes('pending') || code.includes('deferred');
+}
+
+export function isAlreadyOwnedPurchase(error: unknown) {
+  const code = purchaseErrorCode(error).toLowerCase();
+  const message = error instanceof Error ? error.message.toLowerCase() : '';
+  return code === '7' || code.includes('already-owned') || code.includes('already_owned') || message.includes('already owned');
+}
+
 export function formatPurchaseError(error: unknown, fallback = 'Purchase did not complete.') {
+  if (error instanceof PurchaseCancelledError) return error.message;
+  if (error instanceof PurchasePendingError) return error.message;
   const code = purchaseErrorCode(error);
-  const normalized = code.replace(/^-/, '');
+  const normalized = code.replace(/^-/, '').toLowerCase();
   const stage = billingStage(error);
   const stageNote = stage ? ` Failed during ${stage}.` : '';
   const readable = purchaseReadableCode(error);
@@ -129,33 +150,29 @@ export function formatPurchaseError(error: unknown, fallback = 'Purchase did not
     .filter(Boolean)
     .filter((item, index, list) => list.indexOf(item) === index)
     .join(': ');
-  const detailNote = detail && !/sk_live_|sk_test_|goog_|appl_/i.test(detail) ? ` ${detail}` : '';
+  const detailNote = detail && !/sk_live_|sk_test_|goog_|appl_|PRIVATE KEY/i.test(detail) ? ` ${detail}` : '';
 
-  if (normalized === '1') return 'The purchase was cancelled.';
-  if (normalized === '2' || normalized === '10' || normalized === '35') {
+  if (isUserCancelledPurchase(error) || normalized === '1') return 'The purchase was cancelled.';
+  if (isPendingPurchase(error)) {
+    return 'This purchase is pending. Access unlocks after Google Play completes payment.';
+  }
+  if (normalized === '2' || normalized === '10' || normalized === '12' || normalized.includes('network') || normalized.includes('timeout') || normalized.includes('service-unavailable')) {
     return `Google Play is temporarily unavailable. Check your connection and try again.${stageNote}${detailNote}`;
   }
-  if (normalized === '3' || normalized === '19') {
+  if (normalized === '3' || normalized === '19' || normalized.includes('billing-unavailable')) {
     return `This Google Play account is not allowed to buy this subscription. Use a tester or purchaser account on this device.${stageNote}${detailNote}`;
   }
-  if (normalized === '5') {
+  if (normalized === '5' || normalized.includes('item-unavailable') || normalized.includes('sku-not-found')) {
     return `This Pro plan is not available from Google Play on this account yet. Confirm the monthly and yearly products are active in Play Console.${stageNote}${detailNote}`;
   }
-  if (normalized === '23') {
-    return `Google Play Billing is not fully configured for this app yet. Check the Play Console app, product IDs, and the public Play Billing key.${stageNote}${detailNote}`;
+  if (normalized === '7' || normalized.includes('already-owned')) {
+    return 'This subscription is already active. Use Restore purchases if Pro is missing.';
   }
-  if (normalized === '11') {
-    return `Google Play could not start this subscription (error -11 / 11).${stageNote} The public Play Billing key, Play Console app, or store service account does not match com.prabhjotkaur.studyflow. Sign in to Play with a license tester and install from the testing track.${detailNote}`;
-  }
-  if (normalized === '6') return 'This subscription is already active. Use Restore purchases if Pro is missing.';
   if (error instanceof Error && /not available in this build/i.test(error.message)) {
     return error.message;
   }
-  if (error instanceof Error && /not available yet/i.test(error.message)) {
-    return 'This Pro plan is not available from Google Play on this account yet. Confirm the monthly and yearly products are active in Play Console.';
-  }
   const message = error instanceof Error ? valueToSafeBillingText(error.message) : '';
-  if (message && !/sk_live_|sk_test_|goog_|appl_/i.test(message)) {
+  if (message && !/sk_live_|sk_test_|goog_|appl_|PRIVATE KEY/i.test(message)) {
     return `${message}${code ? ` (${code})` : ''}${stageNote}`;
   }
   return `${fallback}${code ? ` (${code})` : ''}${stageNote}`;

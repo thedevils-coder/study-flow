@@ -14,14 +14,13 @@ const PRODUCTION_FIXTURE = {
   EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID: 'ca-app-pub-1111111111111111/4444444444',
   EXPO_PUBLIC_SUPABASE_URL: 'https://example.supabase.co',
   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_example_key',
-  EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: 'goog_example_android_key',
-  EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID: 'basic',
 } as const;
 
 const PRIVATE_FIXTURE = {
   SUPABASE_SERVICE_ROLE_KEY: 'super-secret-service-role',
-  REVENUECAT_SECRET_API_KEY: 'sk_secret_revenuecat',
-  REVENUECAT_WEBHOOK_SECRET: 'whsec_example',
+  GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '{"client_email":"play@example.com"}',
+  GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT: 'studyflow-rtdn@example.iam.gserviceaccount.com',
+  GOOGLE_PLAY_RTDN_AUDIENCE: 'https://example.supabase.co/functions/v1/play-billing-rtdn',
   AI_API_KEY: 'sk-ai-secret',
   GEMINI_API_KEY: 'gemini-secret',
 } as const;
@@ -36,9 +35,6 @@ const TRACKED_ENV = [
   'EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID',
   'EXPO_PUBLIC_SUPABASE_URL',
   'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
-  'EXPO_PUBLIC_REVENUECAT_IOS_API_KEY',
-  'EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY',
-  'EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID',
   ...Object.keys(PRIVATE_FIXTURE),
 ];
 
@@ -106,7 +102,7 @@ afterEach(() => {
 });
 
 describe('production Expo config', () => {
-  it('embeds production AdMob, Supabase, and RevenueCat values and omits Google test ad IDs', () => {
+  it('embeds production AdMob and Supabase values and omits Google test ad IDs', () => {
     applyEnv({ ...PRODUCTION_FIXTURE, ...PRIVATE_FIXTURE });
     const config = loadExpoConfig();
     const extra = config.extra;
@@ -125,20 +121,18 @@ describe('production Expo config', () => {
     expect(extra.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY).toBe(
       PRODUCTION_FIXTURE.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     );
-    expect(extra.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY).toBe(
-      PRODUCTION_FIXTURE.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY,
-    );
-    expect(extra.EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID).toBe('basic');
 
     const extraJson = JSON.stringify(extra);
     expect(extraJson).not.toContain(PRIVATE_FIXTURE.SUPABASE_SERVICE_ROLE_KEY);
-    expect(extraJson).not.toContain(PRIVATE_FIXTURE.REVENUECAT_SECRET_API_KEY);
-    expect(extraJson).not.toContain(PRIVATE_FIXTURE.REVENUECAT_WEBHOOK_SECRET);
+    expect(extraJson).not.toContain(PRIVATE_FIXTURE.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON);
+    expect(extraJson).not.toContain(PRIVATE_FIXTURE.GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT);
+    expect(extraJson).not.toContain(PRIVATE_FIXTURE.GOOGLE_PLAY_RTDN_AUDIENCE);
     expect(extraJson).not.toContain(PRIVATE_FIXTURE.AI_API_KEY);
     expect(extraJson).not.toContain(PRIVATE_FIXTURE.GEMINI_API_KEY);
     expect(extra).not.toHaveProperty('SUPABASE_SERVICE_ROLE_KEY');
     expect(extra).not.toHaveProperty('AI_API_KEY');
     expect(extra).not.toHaveProperty('GEMINI_API_KEY');
+    expect(extra).not.toHaveProperty('GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
     expect(extra.testerAccountEnabled).toBe(false);
     expect(extra.testerEmail).toBe('');
     expect(extra.testerPassword).toBe('');
@@ -164,23 +158,12 @@ describe('production Expo config', () => {
     expect(() => loadExpoConfig()).toThrow(/not Google test IDs/);
   });
 
-  it('fails the production build when Supabase or RevenueCat Android config is missing', () => {
+  it('fails the production build when Supabase config is missing', () => {
     applyEnv({
       ...PRODUCTION_FIXTURE,
       EXPO_PUBLIC_SUPABASE_URL: undefined,
-      EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: undefined,
     });
-    expect(() => loadExpoConfig()).toThrow(
-      /EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY/,
-    );
-  });
-
-  it('fails the production build when the Android Play public SDK key is not goog_', () => {
-    applyEnv({
-      ...PRODUCTION_FIXTURE,
-      EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: 'appl_ios_key_accidentally',
-    });
-    expect(() => loadExpoConfig()).toThrow(/Google Play public SDK key \(goog_/);
+    expect(() => loadExpoConfig()).toThrow(/EXPO_PUBLIC_SUPABASE_URL/);
   });
 });
 
@@ -227,7 +210,7 @@ describe('development and preview Expo config', () => {
 });
 
 describe('production Metro inlining', () => {
-  it('inlines production AdMob, Supabase, and RevenueCat values and keeps Google test IDs out of client modules', () => {
+  it('inlines production AdMob and Supabase values and keeps Google test IDs out of client modules', () => {
     applyEnv({ ...PRODUCTION_FIXTURE, ...PRIVATE_FIXTURE });
     const publicEnv = metroTransform('lib/expo-public-env.ts');
     const adConfig = metroTransform('lib/ad-config.ts');
@@ -238,18 +221,17 @@ describe('production Metro inlining', () => {
     expect(publicEnv).toContain(PRODUCTION_FIXTURE.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID);
     expect(publicEnv).toContain(PRODUCTION_FIXTURE.EXPO_PUBLIC_SUPABASE_URL);
     expect(publicEnv).toContain(PRODUCTION_FIXTURE.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
-    expect(publicEnv).toContain(PRODUCTION_FIXTURE.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY);
     expect(publicEnv).not.toContain(GOOGLE_TEST_PUBLISHER);
     expect(publicEnv).not.toContain(PRIVATE_FIXTURE.SUPABASE_SERVICE_ROLE_KEY);
     expect(publicEnv).not.toContain(PRIVATE_FIXTURE.AI_API_KEY);
     expect(publicEnv).not.toContain(PRIVATE_FIXTURE.GEMINI_API_KEY);
+    expect(publicEnv).not.toContain(PRIVATE_FIXTURE.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON);
 
     expect(adConfig).not.toContain(GOOGLE_TEST_PUBLISHER);
-    expect(adConfig).not.toContain('EAS_BUILD_PROFILE');
     expect(adConfig).not.toMatch(/process\.env\[/);
 
     expect(config).not.toContain(PRIVATE_FIXTURE.SUPABASE_SERVICE_ROLE_KEY);
-    expect(config).not.toContain(PRIVATE_FIXTURE.REVENUECAT_SECRET_API_KEY);
+    expect(config).not.toContain(PRIVATE_FIXTURE.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON);
     expect(config).not.toMatch(/process\.env\.EXPO_PUBLIC_TESTER_/);
   });
 
@@ -275,6 +257,6 @@ describe('client env source', () => {
     expect(publicEnv).not.toMatch(/EAS_BUILD_PROFILE/);
     expect(adConfig).not.toMatch(/3940256099942544/);
     expect(config).not.toMatch(/SERVICE_ROLE/);
-    expect(publicEnv).not.toMatch(/SERVICE_ROLE|AI_API_KEY|GEMINI_API_KEY|REVENUECAT_SECRET|TESTER_/);
+    expect(publicEnv).not.toMatch(/SERVICE_ROLE|AI_API_KEY|GEMINI_API_KEY|TESTER_/);
   });
 });

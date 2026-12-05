@@ -31,7 +31,7 @@ Development does not require Android Studio or a local Android SDK. Use Expo + E
 - `services/` — auth, tasks, focus, goals, AI, subscriptions, notifications
 - `lib/` — entitlements, streak, progress, validation
 - `supabase/migrations/` — PostgreSQL + RLS
-- `supabase/functions/` — `ai-generate`, `delete-account`, `revenuecat-webhook`, `admin-stats`
+- `supabase/functions/` — `ai-generate`, `delete-account`, `play-billing-sync`, `play-billing-rtdn`, `admin-stats`
 - `website/` — public site for getstudyflow.in
 - English only. There is no language switcher.
 
@@ -45,21 +45,17 @@ Do not paste secrets into the app, git, or chat. Configure them in the provider 
    - Enable Email and Google providers
    - Google redirect: the Supabase callback URL, not an arbitrary extra URL
    - App return scheme: `studyflow://`
-   - Edge Function secrets: `SUPABASE_SERVICE_ROLE_KEY`, `AI_API_KEY`, optional `AI_API_URL` / `AI_MODEL`, `REVENUECAT_WEBHOOK_SECRET`
-   - Deploy: `ai-generate`, `delete-account`, `admin-stats`, `revenuecat-webhook` (`--no-verify-jwt` for the webhook)
+   - Edge Function secrets: `SUPABASE_SERVICE_ROLE_KEY`, `AI_API_KEY`, optional `AI_API_URL` / `AI_MODEL`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT`, `GOOGLE_PLAY_RTDN_AUDIENCE`
+   - Deploy: `ai-generate`, `delete-account`, `admin-stats`, `play-billing-sync`, `play-billing-rtdn` (`--no-verify-jwt` for RTDN; the function verifies Google Pub/Sub OIDC itself)
 
-2. **RevenueCat + Google Play**
-   - Public SDK keys only in Expo public env vars
-   - Products: `studyflow_basic_monthly`, `studyflow_basic_yearly`, `studyflow_pro_monthly`, `studyflow_pro_yearly`
-   - Entitlements: `basic`, `pro`
-   - Keep any existing Test Store products intact
-   - Production Android products require a Play Console app for `com.prabhjotkaur.studyflow`. Missing Play Console setup is not an app-code bug.
-
-3. **Google Play**
+2. **Google Play Billing**
    - Package: `com.prabhjotkaur.studyflow`
+   - Products: `studyflow_pro_monthly`, `studyflow_pro_yearly` (Basic is free; those SKUs stay listed only for restore)
+   - Server verifies purchase tokens with the Google Play Developer API. Service-account JSON stays on the Edge Function. Never add it to Expo public env vars or the app.
+   - Production Android products require a Play Console app for `com.prabhjotkaur.studyflow`. Missing Play Console setup is not an app-code bug.
    - Digital subscriptions must use Google Play Billing. PayPal and Razorpay are modular and disabled for in-app digital subscriptions.
 
-4. **Resend**
+3. **Resend**
    - Auth email from `auth.getstudyflow.in`
    - API keys stay in Supabase/Resend, never in the app
 

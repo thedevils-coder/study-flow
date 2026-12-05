@@ -11,5 +11,5 @@
     "noImplicitAny": false,
     "types": []
   },
-  "include": ["./_shared/**/*.ts", "./runtime.d.ts"]
+  "include": ["./_shared/**/*.ts", "./play-billing-sync/**/*.ts", "./play-billing-rtdn/**/*.ts", "./runtime.d.ts"]
 }

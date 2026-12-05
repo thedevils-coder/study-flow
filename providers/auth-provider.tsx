@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import * as Linking from 'expo-linking';
 
 import { getTier } from '@/lib/entitlements';
@@ -8,13 +9,12 @@ import { isSupabaseConfigured } from '@/lib/config';
 import { authService } from '@/services/auth';
 import { hydrateProfile } from '@/services/profile';
 import { testerService } from '@/services/tester';
+import { snapshotFromSession, type SubscriptionSnapshot } from '@/lib/billing-snapshot';
 import {
   configurePurchases,
-  customerInfo,
   purchaseProduct,
   resetPurchases,
   restorePurchases,
-  type SubscriptionSnapshot,
 } from '@/services/subscriptions';
 import { applyTesterDemoAccess, isTesterBuildEnabled, isTesterEmail } from '@/lib/tester';
 import { leoSessionStore } from '@/services/leo-session';
@@ -77,8 +77,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Purchases are optional in Expo Go / unconfigured builds.
       }
       try {
-        const sub = await customerInfo();
-        setSession(applyTesterDemoAccess(sub ? { ...profile, ...sub } : profile));
+        const sub = await restorePurchases(profile);
+        setSession(applyTesterDemoAccess({ ...profile, ...sub }));
       } catch {
         setSession(applyTesterDemoAccess(profile));
       }
@@ -136,6 +136,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       authSub.data.subscription.unsubscribe();
     };
   }, [establish, markPasswordRecovery]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' || !session) return;
+      void hydrateProfile(session)
+        .then((profile) => applySubscription(snapshotFromSession(profile)))
+        .catch(() => undefined);
+    });
+    return () => sub.remove();
+  }, [session, applySubscription]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -210,16 +220,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       async refreshSubscription() {
         if (!session) return;
-        const sub = await customerInfo();
-        if (sub) applySubscription(sub);
+        try {
+          applySubscription(await restorePurchases(session));
+        } catch {
+          applySubscription(snapshotFromSession(await hydrateProfile(session)));
+        }
       },
 
       async purchase(productId) {
-        applySubscription(await purchaseProduct(productId));
+        if (!session) throw new Error('Sign in before purchasing Pro.');
+        applySubscription(await purchaseProduct(productId, session));
       },
 
       async restore() {
-        applySubscription(await restorePurchases());
+        if (!session) throw new Error('Sign in before restoring purchases.');
+        applySubscription(await restorePurchases(session));
       },
     }),
     [session, ready, passwordRecovery, establish, applySubscription, markPasswordRecovery],

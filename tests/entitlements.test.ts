@@ -35,10 +35,10 @@ describe('subscription entitlements', () => {
     ).toBe('basic');
   });
 
-  it('treats pro entitlement as pro', () => {
+  it('does not treat a pro entitlement string as Pro without a paid Play product', () => {
     expect(
       getTier(session({ plan: 'pro', subscriptionStatus: 'active', entitlements: ['pro'] })),
-    ).toBe('pro');
+    ).toBe('basic');
   });
 
   it('treats a verified paid Play product as Pro even when the entitlement is named basic', () => {
@@ -49,6 +49,7 @@ describe('subscription entitlements', () => {
           subscriptionStatus: 'active',
           entitlements: ['basic'],
           productId: 'studyflow_pro_monthly',
+          expiresAt: '2099-01-01T00:00:00.000Z',
         }),
       ),
     ).toBe('pro');
