@@ -21,9 +21,20 @@ export function BannerAdSlot({ hidden = false }: { hidden?: boolean }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!adsEnabled || failed || hidden || !adsReady || slotWidth <= 0 || Platform.OS === 'web') return;
+    logAppEvent('ads', 'banner_request', {
+      width: slotWidth,
+      test: usingGoogleTestAds(Platform.OS),
+      size: slotWidth < 320 ? 'BANNER' : 'ANCHORED_ADAPTIVE',
+      attempt,
+    });
+  }, [adsEnabled, adsReady, attempt, failed, hidden, slotWidth]);
+
   if (!adsEnabled || failed || hidden || Platform.OS === 'web' || !adsReady) return null;
 
   const unitId = bannerAdUnitId(Platform.OS);
+  const test = usingGoogleTestAds(Platform.OS);
   const size = slotWidth > 0 && slotWidth < 320 ? BannerAdSize.BANNER : BannerAdSize.ANCHORED_ADAPTIVE_BANNER;
 
   return (
@@ -31,7 +42,10 @@ export function BannerAdSlot({ hidden = false }: { hidden?: boolean }) {
       style={styles.wrap}
       onLayout={(event) => {
         const width = Math.round(event.nativeEvent.layout.width);
-        if (width > 0 && width !== slotWidth) setSlotWidth(width);
+        if (width > 0 && width !== slotWidth) {
+          logAppEvent('ads', 'banner_layout', { width, test });
+          setSlotWidth(width);
+        }
       }}
     >
       {slotWidth > 0 ? (
@@ -41,7 +55,12 @@ export function BannerAdSlot({ hidden = false }: { hidden?: boolean }) {
           size={size}
           requestOptions={{}}
           onAdLoaded={() => {
-            logAppEvent('ads', 'banner_loaded', { attempt, test: usingGoogleTestAds(Platform.OS), width: slotWidth });
+            logAppEvent('ads', 'banner_loaded', {
+              attempt,
+              test,
+              width: slotWidth,
+              unitSuffix: unitId.slice(-6),
+            });
           }}
           onAdFailedToLoad={(error) => {
             const details = error as Error & { code?: unknown };
@@ -49,8 +68,9 @@ export function BannerAdSlot({ hidden = false }: { hidden?: boolean }) {
               attempt,
               code: String(details.code ?? ''),
               message: String(details.message ?? '').slice(0, 120),
-              test: usingGoogleTestAds(Platform.OS),
+              test,
               width: slotWidth,
+              unitSuffix: unitId.slice(-6),
             });
             if (attempt + 1 >= MAX_BANNER_RETRIES) {
               setFailed(true);

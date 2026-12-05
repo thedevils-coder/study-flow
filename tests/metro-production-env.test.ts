@@ -71,6 +71,14 @@ function loadExpoConfig() {
   return createConfig({ config: appJson.expo });
 }
 
+function gmaPlugin(config: { plugins: unknown[] }) {
+  const plugin = config.plugins.find(
+    (item) => Array.isArray(item) && item[0] === 'react-native-google-mobile-ads',
+  ) as [string, { androidAppId?: string; iosAppId?: string }] | undefined;
+  if (!plugin?.[1]) throw new Error('react-native-google-mobile-ads plugin missing');
+  return plugin[1];
+}
+
 function metroTransform(filename: string) {
   const babel = require('@babel/core') as typeof import('@babel/core');
   const result = babel.transformSync(readFileSync(path.join(ROOT, filename), 'utf8'), {
@@ -105,10 +113,13 @@ describe('production Expo config', () => {
     const ads = extra.ads as Record<string, string>;
 
     expect(ads.useProductionIds).toBe(true);
+    expect(ads.testAds).toBe(false);
     expect(ads.androidAppId).toBe(PRODUCTION_FIXTURE.EXPO_PUBLIC_ADMOB_ANDROID_APP_ID);
     expect(ads.androidBanner).toBe(PRODUCTION_FIXTURE.EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID);
     expect(ads.androidInterstitial).toBe(PRODUCTION_FIXTURE.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID);
     expect(JSON.stringify(ads)).not.toContain(GOOGLE_TEST_PUBLISHER);
+    expect(gmaPlugin(config).androidAppId).toBe(PRODUCTION_FIXTURE.EXPO_PUBLIC_ADMOB_ANDROID_APP_ID);
+    expect(gmaPlugin(config).androidAppId).not.toContain(GOOGLE_TEST_PUBLISHER);
 
     expect(extra.EXPO_PUBLIC_SUPABASE_URL).toBe(PRODUCTION_FIXTURE.EXPO_PUBLIC_SUPABASE_URL);
     expect(extra.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY).toBe(
@@ -173,15 +184,38 @@ describe('development and preview Expo config', () => {
         ...PRODUCTION_FIXTURE,
         EAS_BUILD_PROFILE: profile,
       });
-      const extra = loadExpoConfig().extra;
+      const config = loadExpoConfig();
+      const extra = config.extra;
       const ads = extra.ads as Record<string, string | boolean>;
       expect(ads.useProductionIds).toBe(false);
+      expect(ads.testAds).toBe(true);
       expect(ads.androidAppId).toBe(GOOGLE_TEST_AD_IDS.androidAppId);
-      expect(ads.androidBanner).toBe(GOOGLE_TEST_AD_IDS.androidBanner);
-      expect(ads.androidInterstitial).toBe(GOOGLE_TEST_AD_IDS.androidInterstitial);
+      expect(ads.androidBanner).toBe('ca-app-pub-3940256099942544/9214589741');
+      expect(ads.androidInterstitial).toBe('ca-app-pub-3940256099942544/1033173712');
       expect(ads.iosBanner).toBe(GOOGLE_TEST_AD_IDS.iosBanner);
+      expect(gmaPlugin(config).androidAppId).toBe(GOOGLE_TEST_AD_IDS.androidAppId);
+      expect(JSON.stringify(ads)).not.toContain(PRODUCTION_FIXTURE.EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID);
     },
   );
+
+  it('does not mix production AdMob IDs into TEST_ADS extra or the native App ID plugin', () => {
+    applyEnv(PRODUCTION_FIXTURE);
+    applyEnv({
+      ...PRODUCTION_FIXTURE,
+      EAS_BUILD_PROFILE: 'preview',
+    });
+    const preview = loadExpoConfig();
+    applyEnv(PRODUCTION_FIXTURE);
+    const production = loadExpoConfig();
+    const previewAds = preview.extra.ads as Record<string, string | boolean>;
+    const productionAds = production.extra.ads as Record<string, string | boolean>;
+    expect(previewAds.testAds).toBe(true);
+    expect(productionAds.testAds).toBe(false);
+    expect(previewAds.androidBanner).not.toBe(productionAds.androidBanner);
+    expect(gmaPlugin(preview).androidAppId).not.toBe(gmaPlugin(production).androidAppId);
+    expect(String(gmaPlugin(preview).androidAppId)).toContain(GOOGLE_TEST_PUBLISHER);
+    expect(String(gmaPlugin(production).androidAppId)).not.toContain(GOOGLE_TEST_PUBLISHER);
+  });
 });
 
 describe('production Metro inlining', () => {

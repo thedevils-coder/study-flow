@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
-import { adTestDeviceIds, interstitialAdUnitId, usingGoogleTestAds } from '@/lib/ad-config';
+import { adTestDeviceIds, interstitialAdUnitId, isTestAdsBuild, usingGoogleTestAds } from '@/lib/ad-config';
 import { AD_CONSENT_TIMEOUT_MS, resolvedCanRequestAds, shouldRequestAdsAfterConsent } from '@/lib/ad-runtime';
 import { AD_INTERSTITIAL_COOLDOWN_MS, canShowInterstitial } from '@/lib/ads-policy';
 import { withTimeout } from '@/lib/async-timeout';
@@ -50,6 +50,7 @@ export function AdsProvider({ children }: { children: React.ReactNode }) {
     logAppEvent('ads', 'interstitial_load_start', {
       configured: Boolean(unitId),
       test: usingGoogleTestAds(Platform.OS),
+      unitSuffix: unitId.slice(-6),
     });
     const interstitial = ads.InterstitialAd.createForAdRequest(unitId, {});
     interstitial.addAdEventListener(ads.AdEventType.LOADED, () => {
@@ -95,11 +96,18 @@ export function AdsProvider({ children }: { children: React.ReactNode }) {
       try {
         const ads = await import('react-native-google-mobile-ads');
         adsModuleRef.current = ads;
-        const usingTestAds = usingGoogleTestAds(Platform.OS);
+        const usingTestAds = isTestAdsBuild() && usingGoogleTestAds(Platform.OS);
+        const testDevices = adTestDeviceIds();
         let consentEstablished = false;
         let sdkCanRequestAds = false;
         try {
-          await withTimeout(ads.AdsConsent.requestInfoUpdate(), AD_CONSENT_TIMEOUT_MS, 'consent_info_timeout');
+          const consentOptions = usingTestAds
+            ? {
+                debugGeography: ads.AdsConsentDebugGeography.OTHER,
+                testDeviceIdentifiers: testDevices,
+              }
+            : {};
+          await withTimeout(ads.AdsConsent.requestInfoUpdate(consentOptions), AD_CONSENT_TIMEOUT_MS, 'consent_info_timeout');
           const consent = await withTimeout(ads.AdsConsent.gatherConsent(), AD_CONSENT_TIMEOUT_MS, 'consent_timeout');
           sdkCanRequestAds = consent.canRequestAds !== false;
           consentEstablished = true;
@@ -108,6 +116,7 @@ export function AdsProvider({ children }: { children: React.ReactNode }) {
             status: String(consent.status ?? ''),
             usingTestAds,
             consentEstablished,
+            debugGeography: usingTestAds ? 'OTHER' : 'none',
           });
         } catch (error) {
           logAppEvent('ads', 'consent_failed', {
@@ -118,20 +127,22 @@ export function AdsProvider({ children }: { children: React.ReactNode }) {
         }
         const canRequestAds = resolvedCanRequestAds({ consentEstablished, sdkCanRequestAds });
 
-        const testDevices = adTestDeviceIds();
-        await ads.default().setRequestConfiguration({
-          testDeviceIdentifiers: testDevices,
-        });
+        if (testDevices.length) {
+          await ads.default().setRequestConfiguration({
+            testDeviceIdentifiers: testDevices,
+          });
+        }
         const init = await ads.default().initialize();
         logAppEvent('ads', 'initialized', {
           adapterCount: Array.isArray(init) ? init.length : undefined,
           usingTestAds,
           testDeviceCount: testDevices.length,
+          canRequestAds,
         });
         if (cancelledRef.current) return;
-        const allow = shouldRequestAdsAfterConsent({ canRequestAds, usingTestAds });
+        const allow = shouldRequestAdsAfterConsent({ canRequestAds });
         if (!allow) {
-          logAppEvent('ads', 'blocked_by_consent');
+          logAppEvent('ads', 'blocked_by_consent', { usingTestAds, consentEstablished, canRequestAds });
           return;
         }
         setAdsReady(true);
