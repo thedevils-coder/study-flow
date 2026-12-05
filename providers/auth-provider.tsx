@@ -12,6 +12,7 @@ import {
   configurePurchases,
   customerInfo,
   purchaseProduct,
+  resetPurchases,
   restorePurchases,
   type SubscriptionSnapshot,
 } from '@/services/subscriptions';
@@ -77,7 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       try {
         const sub = await customerInfo();
-        setSession(applyTesterDemoAccess({ ...profile, ...sub }));
+        setSession(applyTesterDemoAccess(sub ? { ...profile, ...sub } : profile));
       } catch {
         setSession(applyTesterDemoAccess(profile));
       }
@@ -188,6 +189,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       async signOut() {
         await authService.signOut();
         await leoSessionStore.clearShared();
+        await resetPurchases();
         await markPasswordRecovery(false);
         setSession(null);
       },
@@ -195,6 +197,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       async deleteAccount() {
         await authService.deleteAccount();
         await leoSessionStore.clearShared();
+        await resetPurchases();
         await markPasswordRecovery(false);
         setSession(null);
       },
@@ -207,7 +210,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       async refreshSubscription() {
         if (!session) return;
-        applySubscription(await customerInfo());
+        const sub = await customerInfo();
+        if (sub) applySubscription(sub);
       },
 
       async purchase(productId) {

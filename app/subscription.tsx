@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -6,6 +7,7 @@ import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { displayPlanLabel, PRODUCT_IDS } from '@/lib/entitlements';
 import { PLAN_CONFIG } from '@/lib/plans';
+import { formatBillingDiagnostic, getBillingDiagnostic } from '@/lib/billing-diagnostics';
 import { formatPurchaseError } from '@/lib/billing-errors';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
@@ -17,11 +19,16 @@ import { isPurchasesReady } from '@/services/subscriptions';
 export default function Subscription() {
   const { session, tier, purchase, restore } = useAuth();
   const { colors } = useTheme();
+  const [diagnostic, setDiagnostic] = useState(getBillingDiagnostic);
+
+  const refreshDiagnostic = () => setDiagnostic(getBillingDiagnostic());
 
   const buy = async (productId: (typeof PRODUCT_IDS)[keyof typeof PRODUCT_IDS]) => {
     try {
       await purchase(productId);
+      refreshDiagnostic();
     } catch (error) {
+      refreshDiagnostic();
       Alert.alert('Subscription', formatPurchaseError(error, 'Purchase did not complete.'));
     }
   };
@@ -70,8 +77,10 @@ export default function Subscription() {
         onPress={async () => {
           try {
             await restore();
+            refreshDiagnostic();
             Alert.alert('Restore', 'Your store purchases were refreshed.');
           } catch (error) {
+            refreshDiagnostic();
             Alert.alert('Restore', formatPurchaseError(error, 'Restore did not complete.'));
           }
         }}
@@ -82,6 +91,10 @@ export default function Subscription() {
           Purchases need an EAS Android build with Google Play Billing. This screen will not fake a successful purchase.
         </Text>
       ) : null}
+
+      <Text selectable style={[styles.note, { color: colors.mutedText }]}>
+        {formatBillingDiagnostic(diagnostic)}
+      </Text>
 
       <Text style={[styles.note, { color: colors.mutedText }]}>
         {paypalPayments.reason} {razorpayPayments.reason}

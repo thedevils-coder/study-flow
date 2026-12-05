@@ -54,6 +54,13 @@ function assertProductionPublicConfig() {
       'Production AdMob IDs must be real AdMob units, not Google test IDs (publisher 3940256099942544).',
     );
   }
+
+  const androidPlayKey = publicString('EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY');
+  if (androidPlayKey && !androidPlayKey.startsWith('goog_')) {
+    throw new Error(
+      'Production EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY must be the Google Play public SDK key (goog_...) for com.prabhjotkaur.studyflow, not an Apple or Test Store key.',
+    );
+  }
 }
 
 function productionAdsConfig() {

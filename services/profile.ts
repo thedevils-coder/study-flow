@@ -1,4 +1,5 @@
 import { signedAvatarUrl } from '@/services/avatar';
+import { planFromVerifiedPurchase } from '@/lib/entitlements';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { UserSession } from '@/types';
 
@@ -57,9 +58,10 @@ export async function hydrateProfile(session: UserSession): Promise<UserSession>
       subscriptionRow.entitlement_id ?? '',
     ].filter(Boolean);
 
-    const entitlements = next.entitlements.map((item) => item.toLowerCase());
-    if (entitlements.some((item) => item.includes('pro'))) next.plan = 'pro';
-    else next.plan = 'basic';
+    next.plan = planFromVerifiedPurchase({
+      entitlements: next.entitlements,
+      productId: subscriptionRow.product_id,
+    });
   } else {
     next.plan = next.plan === 'pro' ? 'pro' : 'basic';
   }
