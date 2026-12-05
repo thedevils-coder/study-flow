@@ -5,7 +5,7 @@ export type LegalSection = {
   body: string;
 };
 
-export const PRIVACY_LAST_UPDATED = '3 December 2026';
+export const PRIVACY_LAST_UPDATED = '5 December 2026';
 export const TERMS_LAST_UPDATED = '4 December 2026';
 
 export const PRIVACY_SECTIONS: LegalSection[] = [
@@ -38,8 +38,8 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     body: 'The free Basic plan shows Google AdMob banner ads and occasional interstitial ads. Google’s advertising SDK may collect device and advertising identifiers, approximate location, and interaction data according to Google’s own policies so it can serve and measure ads. Study Flow Pro removes those in-app ads. Study Flow does not use native ads. We do not sell your study notes or Leo chats to advertisers.',
   },
   {
-    heading: 'Subscriptions and RevenueCat',
-    body: 'Pro is sold as an auto-renewing Google Play subscription. Play Billing processes the payment. Study Flow uses RevenueCat to check whether your Google Play account currently has the Pro entitlement, so the app can unlock Pro features and hide ads. RevenueCat and Google receive the subscription and app-account identifiers needed to restore purchases on this device. Study Flow does not see your full card number.',
+    heading: 'Subscriptions and Google Play Billing',
+    body: 'Pro is sold as an auto-renewing Google Play subscription. Google Play Billing processes the payment. After you buy or restore, Study Flow sends the Google Play purchase token to our server, which checks it with the Google Play Developer API before unlocking Pro or hiding ads. Google receives the subscription and the app-account identifier needed to restore purchases on this device. Study Flow does not see your full card number.',
   },
   {
     heading: 'What we collect and why',
@@ -47,7 +47,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   },
   {
     heading: 'How information is processed and shared',
-    body: 'Study Flow shares information with the service providers that make the app run: Supabase (auth, database, storage, and edge functions), Google Gemini and/or OpenAI (Leo and AI Meter), Google AdMob (ads on Basic), Google Play and RevenueCat (Pro subscriptions), and Resend via Supabase Auth (authentication email). Those providers process data on our behalf to provide their service. We do not sell your personal study content. We may disclose information if required to meet a lawful request we actually receive.',
+    body: 'Study Flow shares information with the service providers that make the app run: Supabase (auth, database, storage, and edge functions), Google Gemini and/or OpenAI (Leo and AI Meter), Google AdMob (ads on Basic), Google Play (Pro subscriptions), and Resend via Supabase Auth (authentication email). Those providers process data on our behalf to provide their service. We do not sell your personal study content. We may disclose information if required to meet a lawful request we actually receive.',
   },
   {
     heading: 'Retention and account deletion',

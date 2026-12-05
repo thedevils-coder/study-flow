@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -14,14 +14,28 @@ import { useTheme } from '@/providers/theme-provider';
 import { defaultPricing, money, proAnnualDiscount, proAnnualSaving } from '@/services/pricing';
 import { paypalPayments } from '@/services/payments/paypal';
 import { razorpayPayments } from '@/services/payments/razorpay';
-import { isPurchasesReady } from '@/services/subscriptions';
+import { isPurchasesReady, listStoreSubscriptionProducts, type StoreSubscriptionProduct } from '@/services/subscriptions';
 
 export default function Subscription() {
   const { session, tier, purchase, restore } = useAuth();
   const { colors } = useTheme();
   const [diagnostic, setDiagnostic] = useState(getBillingDiagnostic);
+  const [storeProducts, setStoreProducts] = useState<StoreSubscriptionProduct[]>([]);
 
   const refreshDiagnostic = () => setDiagnostic(getBillingDiagnostic());
+
+  useEffect(() => {
+    if (!isPurchasesReady()) return;
+    void listStoreSubscriptionProducts().then(setStoreProducts).catch(() => setStoreProducts([]));
+  }, [session?.id]);
+
+  const storePrice = (productId: (typeof PRODUCT_IDS)[keyof typeof PRODUCT_IDS], fallback: string) =>
+    storeProducts.find((item) => item.productId === productId)?.displayPrice || fallback;
+
+  const monthlyPrice = storePrice(PRODUCT_IDS.proMonthly, money(defaultPricing.proMonthly));
+  const yearlyPrice = storePrice(PRODUCT_IDS.proYearly, money(defaultPricing.proYearly));
+  const monthlyTitle = storeProducts.find((item) => item.productId === PRODUCT_IDS.proMonthly)?.title;
+  const yearlyTitle = storeProducts.find((item) => item.productId === PRODUCT_IDS.proYearly)?.title;
 
   const buy = async (productId: (typeof PRODUCT_IDS)[keyof typeof PRODUCT_IDS]) => {
     try {
@@ -58,12 +72,16 @@ export default function Subscription() {
         <View style={styles.best}><Text style={styles.bestText}>BEST VALUE</Text></View>
         <Text style={[styles.label, { color: colors.accent }]}>PRO</Text>
         <Text style={[styles.price, { color: colors.text }]}>
-          {money(defaultPricing.proMonthly)}
+          {monthlyPrice}
           <Text style={[styles.unit, { color: colors.mutedText }]}>/month</Text>
         </Text>
         <Text style={{ color: colors.secondaryText }}>
-          Yearly {money(defaultPricing.proYearly)} · save {money(proAnnualSaving)} (~{proAnnualDiscount}%)
+          {yearlyTitle ? `${yearlyTitle} · ${yearlyPrice}` : `Yearly ${yearlyPrice}`}
+          {storeProducts.length ? '' : ` · save ${money(proAnnualSaving)} (~${proAnnualDiscount}%)`}
         </Text>
+        {monthlyTitle ? (
+          <Text style={{ color: colors.secondaryText, marginTop: 4 }}>{monthlyTitle}</Text>
+        ) : null}
         <Text style={[styles.copy, { color: colors.secondaryText }]}>
           {PLAN_CONFIG.pro.aiGenerationsPerDay} AI generations/day, no ads, full AI Meter, Leo, Schedule Maker, advanced analytics, Study Shield where supported, and future smart study features.
         </Text>

@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { aiLimitReachedMessage, dailyAiLimitForPlan, PRO_ONLY_AI_KINDS } from '../_shared/plans.ts';
+import { isProEligible } from '../_shared/play-subscription.ts';
 
 import { buildStudyPdf } from './pdf.ts';
 import {
@@ -299,15 +300,11 @@ Deno.serve(async (request) => {
     return fail(503, 'The subscriptions table is missing. Apply supabase/migrations/202609160002_align_existing_project.sql.', 'missing_relation');
   }
 
-  const entitlementIds = [...(subscription?.entitlement_ids ?? []), subscription?.entitlement_id, subscription?.product_id]
-    .filter(Boolean)
-    .map((value: string) => String(value).toLowerCase());
-  const active =
-    Boolean(subscription) &&
-    ['active', 'cancelled', 'ending', 'pending'].includes(String(subscription?.state)) &&
-    (!subscription?.expires_at || new Date(String(subscription.expires_at)).getTime() > Date.now());
-  const isPro =
-    active && entitlementIds.some((value) => value === 'pro' || value.includes('pro'));
+  const isPro = isProEligible({
+    productId: subscription?.product_id,
+    state: subscription?.state,
+    expiresAt: subscription?.expires_at,
+  });
   const tier = isPro ? 'pro' : 'basic';
   if (PRO_KINDS.has(kind) && tier !== 'pro') {
     return fail(402, 'This tool is included with Study Flow Pro.', 'payment_required');

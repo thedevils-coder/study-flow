@@ -1,8 +1,8 @@
 import type { ProductId } from '@/types';
 
 /**
- * Existing Play / RevenueCat product identifiers. Do not rename or delete.
- * Only Pro monthly/yearly are sold. Basic SKUs remain for restore of old purchases.
+ * Existing Google Play product identifiers. Do not rename or delete.
+ * Only Pro monthly/yearly are sold. Basic SKUs remain listed for restore of any old purchases.
  */
 export const PRODUCT_IDS = {
   basicMonthly: 'studyflow_basic_monthly',
