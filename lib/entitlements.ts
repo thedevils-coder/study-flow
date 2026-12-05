@@ -6,6 +6,7 @@ import {
   PRO_ONLY_AI_KINDS,
   shouldShowAds,
 } from '@/lib/plans';
+import { isPaidProductId } from '@/lib/products';
 import type { Plan, SubscriptionStatus, SubscriptionTier, UserSession } from '@/types';
 
 export { PRODUCT_IDS } from '@/lib/products';
@@ -24,6 +25,23 @@ export function normalizePlan(plan: string | null | undefined): Plan {
   // Legacy stored plans, expired trials, and unsigned rows all become Basic.
   if (value === 'monthly' || value === 'premium' || value === 'trial' || value === 'basic' || value === 'none') {
     return 'basic';
+  }
+  return 'basic';
+}
+
+/**
+ * Pro is granted only from verified store customer info / webhook rows.
+ * RevenueCat's paid entitlement is named `basic`; that name alone is not Pro.
+ * A paid Play product ID, or an explicit `pro`/`premium` entitlement, is.
+ */
+export function planFromVerifiedPurchase(input: {
+  entitlements?: string[] | null;
+  productId?: string | null;
+}): Plan {
+  if (isPaidProductId(input.productId)) return 'pro';
+  const ids = (input.entitlements ?? []).map((item) => item.trim().toLowerCase()).filter(Boolean);
+  if (ids.some((item) => item === ENTITLEMENT_PRO || item === ENTITLEMENT_LEGACY_PREMIUM || item.includes('pro'))) {
+    return 'pro';
   }
   return 'basic';
 }
@@ -47,7 +65,13 @@ export function getTier(session: UserSession | null | undefined): SubscriptionTi
     return 'basic';
   }
 
-  if (hasPro || plan === 'pro') return 'pro';
+  if (
+    hasPro ||
+    plan === 'pro' ||
+    planFromVerifiedPurchase({ entitlements: session.entitlements, productId: session.productId }) === 'pro'
+  ) {
+    return 'pro';
+  }
   return 'basic';
 }
 

@@ -174,6 +174,14 @@ describe('production Expo config', () => {
       /EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY/,
     );
   });
+
+  it('fails the production build when the Android Play public SDK key is not goog_', () => {
+    applyEnv({
+      ...PRODUCTION_FIXTURE,
+      EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: 'appl_ios_key_accidentally',
+    });
+    expect(() => loadExpoConfig()).toThrow(/Google Play public SDK key \(goog_/);
+  });
 });
 
 describe('development and preview Expo config', () => {

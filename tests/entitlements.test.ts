@@ -41,6 +41,19 @@ describe('subscription entitlements', () => {
     ).toBe('pro');
   });
 
+  it('treats a verified paid Play product as Pro even when the entitlement is named basic', () => {
+    expect(
+      getTier(
+        session({
+          plan: 'basic',
+          subscriptionStatus: 'active',
+          entitlements: ['basic'],
+          productId: 'studyflow_pro_monthly',
+        }),
+      ),
+    ).toBe('pro');
+  });
+
   it('does not keep trial as a user-facing plan', () => {
     expect(
       getTier(

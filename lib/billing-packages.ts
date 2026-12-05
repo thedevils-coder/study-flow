@@ -1,4 +1,4 @@
-import type { PurchasesOfferings, PurchasesPackage } from 'react-native-purchases';
+import type { PurchasesOfferings, PurchasesPackage, PurchasesStoreProduct, SubscriptionOption } from 'react-native-purchases';
 
 import { PRODUCT_IDS } from '@/lib/products';
 import type { ProductId } from '@/types';
@@ -26,6 +26,10 @@ export function packagesFromOfferings(offerings: Pick<PurchasesOfferings, 'curre
     add(offering.availablePackages);
   }
   return packages;
+}
+
+export function googlePlaySubscriptionOption(product: PurchasesStoreProduct): SubscriptionOption | null {
+  return product.defaultOption ?? product.subscriptionOptions?.[0] ?? null;
 }
 
 export function findPackage(packages: PurchasesPackage[], productId: ProductId) {
