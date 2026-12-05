@@ -10,8 +10,11 @@ Deno.serve(async (req: Request) => {
   try {
     const payload = (await req.json().catch(() => ({}))) as { message?: { data?: string } };
     const result = await applyPlayRtdn({
-      secret: Deno.env.get('GOOGLE_PLAY_RTDN_SECRET'),
-      authorization: req.headers.get('authorization'),
+      auth: {
+        authorization: req.headers.get('authorization'),
+        serviceAccountEmail: Deno.env.get('GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT'),
+        audience: Deno.env.get('GOOGLE_PLAY_RTDN_AUDIENCE'),
+      },
       body: payload,
       play: createPlayDeveloperApi(),
       store: createPlaySubscriptionStore(createServiceClient()),

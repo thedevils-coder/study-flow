@@ -2,9 +2,10 @@ import { PLAY_PACKAGE_NAME } from '../play-subscription';
 import type { PlaySubscriptionPurchaseV2, PubSubPush } from './play-types';
 import {
   assertNotificationPackage,
-  assertRtdnSecret,
+  assertRtdnGoogleOidc,
   decodePubSubMessage,
   purchaseTokenFromNotification,
+  type RtdnAuthInput,
 } from './play-rtdn';
 import {
   assertObfuscatedAccountId,
@@ -64,15 +65,14 @@ export async function syncPlayPurchase(input: SyncPurchaseInput) {
 }
 
 export type RtdnInput = {
-  secret: string | undefined;
-  authorization: string | null | undefined;
+  auth: RtdnAuthInput;
   body: PubSubPush;
   play: PlayDeveloperApi;
   store: PlaySubscriptionStore;
 };
 
 export async function applyPlayRtdn(input: RtdnInput) {
-  assertRtdnSecret(input.secret, input.authorization);
+  await assertRtdnGoogleOidc(input.auth);
   const notification = decodePubSubMessage(input.body);
   if (!notification || notification.testNotification) {
     return { status: 200, body: 'ok' };
@@ -98,7 +98,8 @@ export async function applyPlayRtdn(input: RtdnInput) {
 
   const existing =
     (await input.store.findByPurchaseToken(purchaseToken)) ||
-    (mapped.linkedPurchaseToken ? await input.store.findByPurchaseToken(mapped.linkedPurchaseToken) : null);
+    (mapped.linkedPurchaseToken ? await input.store.findByPurchaseToken(mapped.linkedPurchaseToken) : null) ||
+    (mapped.obfuscatedAccountId ? await input.store.findByUserId(mapped.obfuscatedAccountId) : null);
   const userId = rtdnUserId(mapped.obfuscatedAccountId, existing?.user_id ?? null);
   if (!userId) {
     return { status: 200, body: 'ok' };

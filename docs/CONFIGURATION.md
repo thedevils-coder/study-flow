@@ -20,7 +20,7 @@ These are account actions, not application-code gaps.
 | Google Play Billing Library 8.0.0+ | `expo-iap` 6.7.2 | Play Console requires Billing Library ≥ 8.0.0. This SDK pulls OpenIAP Google 4.4.1 → `com.android.billingclient:billing:9.1.0`. Do not add a Gradle `force` override. |
 | Google Play Developer API service account | Edge Function secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | JSON for a Play Console service account with View financial data / Manage orders and subscriptions. Never `EXPO_PUBLIC_`. |
 | Google Play package name | Edge Function secret `GOOGLE_PLAY_PACKAGE_NAME` | `com.prabhjotkaur.studyflow` |
-| Play Real-time developer notifications | Edge Function secret `GOOGLE_PLAY_RTDN_SECRET` | Deploy `play-billing-rtdn --no-verify-jwt`. Pub/Sub push must send `Authorization: Bearer <GOOGLE_PLAY_RTDN_SECRET>`. |
+| Play Real-time developer notifications | Edge Function secrets `GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT` and `GOOGLE_PLAY_RTDN_AUDIENCE` | Deploy `play-billing-rtdn --no-verify-jwt`. Pub/Sub cannot send a custom static bearer secret. Use authenticated push with Google's OIDC JWT. |
 | Google Play app + subscriptions | Play Console | Required before production IAP works. Basic is free; Pro is ₹299/month or ₹2,500/year. Products `studyflow_pro_monthly` and `studyflow_pro_yearly` need active base plans. Use a license tester and install from the Play testing track. |
 | AdMob Android App ID | EAS production env `EXPO_PUBLIC_ADMOB_ANDROID_APP_ID` | Production only. Development, preview, and local (`TEST_ADS`) use Google demo App ID `ca-app-pub-3940256099942544~3347511713`. |
 | AdMob iOS App ID | EAS production env `EXPO_PUBLIC_ADMOB_IOS_APP_ID` | Optional unless shipping iOS. |
@@ -35,10 +35,21 @@ Android package: `com.prabhjotkaur.studyflow`
 
 ### Google Play Console and Pub/Sub (manual)
 
+Standard Cloud Pub/Sub push subscriptions **cannot** attach a custom static `Authorization: Bearer <secret>` header. The only supported request authentication is a Google OIDC JWT (`PushConfig.oidcToken`).
+
 1. Play Console → Monetize → Products: keep `studyflow_pro_monthly` and `studyflow_pro_yearly` Active with Active base plans. Do not change product IDs or prices.
-2. Create or reuse a Google Cloud service account. In Play Console → Users and permissions, grant it financial / order access for `com.prabhjotkaur.studyflow`. Enable the Android Publisher API.
-3. Put the service-account JSON in the Edge Function secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. Set `GOOGLE_PLAY_PACKAGE_NAME=com.prabhjotkaur.studyflow`.
-4. Create a Cloud Pub/Sub topic. Add a push subscription to `https://<project-ref>.supabase.co/functions/v1/play-billing-rtdn` with a secret header `Authorization: Bearer <GOOGLE_PLAY_RTDN_SECRET>` (or an equivalent push auth token that the function receives as that Bearer value).
-5. Play Console → Monetization setup → Real-time developer notifications → that Pub/Sub topic. Use `verify_jwt=false` on the Pub/Sub push if Google cannot mint a Supabase JWT.
-6. Deploy `play-billing-sync` (JWT required) and `play-billing-rtdn` (`--no-verify-jwt`). Apply `supabase/migrations/202612050001_google_play_billing.sql`.
-7. After this Play path is live, delete any leftover public SDK keys or webhook secrets from the previous purchase provider. Do not keep those values in EAS or Edge Function env.
+2. Create or reuse a Google Cloud service account for the **Play Developer API**. In Play Console → Users and permissions, grant it View financial data / Manage orders and subscriptions for `com.prabhjotkaur.studyflow`. Enable the Android Publisher API.
+3. Put that service-account JSON in the Edge Function secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. Set `GOOGLE_PLAY_PACKAGE_NAME=com.prabhjotkaur.studyflow`.
+4. Create a **dedicated** Pub/Sub push service account, for example `studyflow-rtdn@<gcp-project>.iam.gserviceaccount.com`. Do not reuse the Play Developer API key as the push identity.
+5. Grant `roles/iam.serviceAccountTokenCreator` on that push service account to the Pub/Sub service agent `service-<PROJECT_NUMBER>@gcp-sa-pubsub.iam.gserviceaccount.com`. The principal creating the subscription also needs `iam.serviceAccounts.actAs` on the push service account.
+6. Create a Pub/Sub topic. Create a **push** subscription:
+   - Endpoint: `https://bcrvslngdgtxhnvzntjy.supabase.co/functions/v1/play-billing-rtdn`
+   - Enable authentication
+   - Service account: the dedicated RTDN push service account from step 4
+   - Audience: `https://bcrvslngdgtxhnvzntjy.supabase.co/functions/v1/play-billing-rtdn` (must match the Edge secret exactly)
+   - Example: `gcloud pubsub subscriptions create studyflow-play-rtdn --topic=<topic> --push-endpoint=https://bcrvslngdgtxhnvzntjy.supabase.co/functions/v1/play-billing-rtdn --push-auth-service-account=studyflow-rtdn@<gcp-project>.iam.gserviceaccount.com --push-auth-token-audience=https://bcrvslngdgtxhnvzntjy.supabase.co/functions/v1/play-billing-rtdn`
+7. Set Edge secrets `GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT` (exact push service-account email) and `GOOGLE_PLAY_RTDN_AUDIENCE` (exact audience from step 6).
+8. Deploy `play-billing-sync` (Supabase JWT required) and `play-billing-rtdn` with `--no-verify-jwt`. `verify_jwt=false` is required because Pub/Sub sends a Google OIDC JWT, not a Supabase user JWT. `play-billing-rtdn` verifies signature, issuer (`https://accounts.google.com` or `accounts.google.com`), expiry, audience, and service-account email itself.
+9. Play Console → Monetization setup → Real-time developer notifications → the Pub/Sub topic from step 6.
+10. Apply `supabase/migrations/202612050001_google_play_billing.sql`.
+11. After this Play path is live, delete leftover public SDK keys or webhook secrets from the previous purchase provider. Do not keep those values in EAS or Edge Function env.

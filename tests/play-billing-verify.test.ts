@@ -6,8 +6,10 @@ import type { PlaySubscriptionPurchaseV2, PlaySubscriptionRow } from '@/lib/play
 import {
   PlayVerifyError,
   mapVerifiedPurchase,
+  shouldReplaceSubscription,
   type PlaySubscriptionStore,
 } from '@/lib/play-billing/play-verify';
+import { rtdnAuth, signRtdnJwt, testJwks, RTDN_AUDIENCE, RTDN_SERVICE_ACCOUNT } from './helpers/rtdn-oidc';
 
 const USER = '11111111-1111-1111-1111-111111111111';
 const OTHER = '22222222-2222-2222-2222-222222222222';
@@ -40,14 +42,35 @@ function memoryStore(seed: PlaySubscriptionRow[] = []): PlaySubscriptionStore & 
   return {
     rows,
     async findByPurchaseToken(token: string) {
-      const row = rows.find((item) => item.purchase_token === token);
-      return row ? { user_id: row.user_id } : null;
+      return rows.find((item) => item.purchase_token === token || item.linked_purchase_token === token) ?? null;
+    },
+    async findByUserId(userId: string) {
+      return rows.find((item) => item.user_id === userId) ?? null;
     },
     async upsert(row: PlaySubscriptionRow) {
       const index = rows.findIndex((item) => item.user_id === row.user_id);
       if (index >= 0) rows[index] = row;
       else rows.push(row);
     },
+  };
+}
+
+function ownedRow(overrides: Partial<PlaySubscriptionRow> = {}): PlaySubscriptionRow {
+  return {
+    user_id: USER,
+    provider: 'google_play',
+    entitlement_id: 'pro',
+    entitlement_ids: ['pro'],
+    product_id: MONTHLY,
+    state: 'active',
+    expires_at: FUTURE,
+    will_renew: true,
+    purchase_token: 'token-monthly',
+    order_id: null,
+    linked_purchase_token: null,
+    play_state: 'SUBSCRIPTION_STATE_ACTIVE',
+    updated_at: FUTURE,
+    ...overrides,
   };
 }
 
@@ -314,8 +337,6 @@ describe('Play lifecycle mapping', () => {
 });
 
 describe('play-billing-rtdn', () => {
-  const secret = 'rtdn-secret';
-
   function encodeNotification(notification: object) {
     return {
       message: {
@@ -324,35 +345,32 @@ describe('play-billing-rtdn', () => {
     };
   }
 
-  it('rejects a missing RTDN secret', async () => {
+  it('rejects missing OIDC configuration', async () => {
     await expect(
       applyPlayRtdn({
-        secret: '',
-        authorization: 'Bearer rtdn-secret',
+        auth: rtdnAuth({ serviceAccountEmail: '', audience: '' }),
         body: encodeNotification({ packageName: 'com.prabhjotkaur.studyflow' }),
         play: playApi(playPurchase()),
         store: memoryStore(),
       }),
-    ).rejects.toMatchObject({ code: 'missing_secret', status: 401 });
+    ).rejects.toMatchObject({ code: 'missing_auth_config', status: 401 });
   });
 
-  it('rejects an invalid RTDN secret', async () => {
+  it('rejects a missing OIDC bearer token', async () => {
     await expect(
       applyPlayRtdn({
-        secret,
-        authorization: 'Bearer wrong',
+        auth: rtdnAuth({ authorization: '' }),
         body: encodeNotification({ packageName: 'com.prabhjotkaur.studyflow' }),
         play: playApi(playPurchase()),
         store: memoryStore(),
       }),
-    ).rejects.toMatchObject({ code: 'invalid_secret', status: 401 });
+    ).rejects.toMatchObject({ code: 'missing_token', status: 401 });
   });
 
   it('renews an active subscription from a verified Play payload', async () => {
     const store = memoryStore();
     const result = await applyPlayRtdn({
-      secret,
-      authorization: `Bearer ${secret}`,
+      auth: rtdnAuth(),
       body: encodeNotification({
         packageName: 'com.prabhjotkaur.studyflow',
         subscriptionNotification: { notificationType: 2, purchaseToken: 'renew-token' },
@@ -372,8 +390,7 @@ describe('play-billing-rtdn', () => {
   it('applies cancellation without trusting the notification body alone', async () => {
     const store = memoryStore();
     await applyPlayRtdn({
-      secret,
-      authorization: `Bearer ${secret}`,
+      auth: rtdnAuth(),
       body: encodeNotification({
         packageName: 'com.prabhjotkaur.studyflow',
         subscriptionNotification: { notificationType: 3, purchaseToken: 'cancel-token' },
@@ -388,8 +405,7 @@ describe('play-billing-rtdn', () => {
   it('returns a retryable error when Google Play is temporarily unavailable', async () => {
     await expect(
       applyPlayRtdn({
-        secret,
-        authorization: `Bearer ${secret}`,
+        auth: rtdnAuth(),
         body: encodeNotification({
           packageName: 'com.prabhjotkaur.studyflow',
           subscriptionNotification: { notificationType: 2, purchaseToken: 'retry-token' },
@@ -398,5 +414,170 @@ describe('play-billing-rtdn', () => {
         store: memoryStore(),
       }),
     ).rejects.toMatchObject({ status: 502, code: 'play_unavailable' });
+  });
+
+  it('does not let a stale RTDN overwrite a newer verified subscription', async () => {
+    const store = memoryStore([
+      ownedRow({
+        purchase_token: 'new-token',
+        product_id: YEARLY,
+        expires_at: '2099-06-01T00:00:00.000Z',
+        state: 'active',
+      }),
+    ]);
+    await applyPlayRtdn({
+      auth: rtdnAuth(),
+      body: encodeNotification({
+        packageName: 'com.prabhjotkaur.studyflow',
+        subscriptionNotification: { notificationType: 3, purchaseToken: 'old-token' },
+      }),
+      play: playApi(
+        playPurchase({
+          subscriptionState: 'SUBSCRIPTION_STATE_EXPIRED',
+          lineItems: [{ productId: MONTHLY, expiryTime: '2099-02-01T00:00:00.000Z' }],
+        }),
+      ),
+      store,
+    });
+    expect(store.rows[0]?.purchase_token).toBe('new-token');
+    expect(store.rows[0]?.product_id).toBe(YEARLY);
+    expect(store.rows[0]?.state).toBe('active');
+  });
+
+  it('does not restore an old linked token over its replacement', async () => {
+    const store = memoryStore([
+      ownedRow({
+        purchase_token: 'new-token',
+        linked_purchase_token: 'old-token',
+        product_id: YEARLY,
+      }),
+    ]);
+    await applyPlayRtdn({
+      auth: rtdnAuth(),
+      body: encodeNotification({
+        packageName: 'com.prabhjotkaur.studyflow',
+        subscriptionNotification: { notificationType: 13, purchaseToken: 'old-token' },
+      }),
+      play: playApi(
+        playPurchase({
+          subscriptionState: 'SUBSCRIPTION_STATE_EXPIRED',
+          lineItems: [{ productId: MONTHLY, expiryTime: PAST }],
+        }),
+      ),
+      store,
+    });
+    expect(store.rows[0]?.purchase_token).toBe('new-token');
+    expect(store.rows[0]?.product_id).toBe(YEARLY);
+  });
+});
+
+describe('subscription freshness', () => {
+  it('replaces a linked token and prefers later expiry / more terminal state', () => {
+    const current = ownedRow();
+    expect(
+      shouldReplaceSubscription(current, ownedRow({
+        purchase_token: 'new-token',
+        linked_purchase_token: 'token-monthly',
+        product_id: YEARLY,
+      })),
+    ).toBe(true);
+    expect(
+      shouldReplaceSubscription(
+        ownedRow({ purchase_token: 'new-token', linked_purchase_token: 'old-token' }),
+        ownedRow({ purchase_token: 'old-token', state: 'expired', expires_at: PAST }),
+      ),
+    ).toBe(false);
+    expect(
+      shouldReplaceSubscription(
+        ownedRow({ state: 'active', expires_at: FUTURE }),
+        ownedRow({ state: 'refunded', expires_at: FUTURE }),
+      ),
+    ).toBe(true);
+    expect(
+      shouldReplaceSubscription(
+        ownedRow({ state: 'refunded', expires_at: FUTURE }),
+        ownedRow({ state: 'active', expires_at: FUTURE }),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('Play RTDN Google OIDC', () => {
+  it('rejects an invalid signature', async () => {
+    const token = signRtdnJwt();
+    const [header, payload] = token.split('.');
+    await expect(
+      applyPlayRtdn({
+        auth: rtdnAuth({ authorization: `Bearer ${header}.${payload}.dGFtcGVyZWQ` }),
+        body: { message: { data: '' } },
+        play: playApi(playPurchase()),
+        store: memoryStore(),
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_signature', status: 401 });
+  });
+
+  it('rejects the wrong issuer', async () => {
+    await expect(
+      applyPlayRtdn({
+        auth: rtdnAuth({ authorization: `Bearer ${signRtdnJwt({ iss: 'https://evil.example' })}` }),
+        body: { message: { data: '' } },
+        play: playApi(playPurchase()),
+        store: memoryStore(),
+      }),
+    ).rejects.toMatchObject({ code: 'wrong_issuer', status: 401 });
+  });
+
+  it('rejects the wrong audience', async () => {
+    await expect(
+      applyPlayRtdn({
+        auth: rtdnAuth({
+          authorization: `Bearer ${signRtdnJwt({ aud: 'https://other.example/functions/v1/play-billing-rtdn' })}`,
+        }),
+        body: { message: { data: '' } },
+        play: playApi(playPurchase()),
+        store: memoryStore(),
+      }),
+    ).rejects.toMatchObject({ code: 'wrong_audience', status: 401 });
+  });
+
+  it('rejects the wrong service account email', async () => {
+    await expect(
+      applyPlayRtdn({
+        auth: rtdnAuth({
+          authorization: `Bearer ${signRtdnJwt({ email: 'other@example.iam.gserviceaccount.com' })}`,
+        }),
+        body: { message: { data: '' } },
+        play: playApi(playPurchase()),
+        store: memoryStore(),
+      }),
+    ).rejects.toMatchObject({ code: 'wrong_service_account', status: 401 });
+  });
+
+  it('rejects an expired JWT', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    await expect(
+      applyPlayRtdn({
+        auth: rtdnAuth({
+          authorization: `Bearer ${signRtdnJwt({ iat: now - 7200, exp: now - 60 })}`,
+          jwks: testJwks(),
+        }),
+        body: { message: { data: '' } },
+        play: playApi(playPurchase()),
+        store: memoryStore(),
+      }),
+    ).rejects.toMatchObject({ code: 'expired_token', status: 401 });
+  });
+
+  it('accepts a valid Google OIDC JWT for the configured service account and audience', async () => {
+    const result = await applyPlayRtdn({
+      auth: rtdnAuth({
+        serviceAccountEmail: RTDN_SERVICE_ACCOUNT,
+        audience: RTDN_AUDIENCE,
+      }),
+      body: { message: { data: '' } },
+      play: playApi(playPurchase()),
+      store: memoryStore(),
+    });
+    expect(result.status).toBe(200);
   });
 });

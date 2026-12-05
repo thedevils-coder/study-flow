@@ -19,7 +19,8 @@ const PRODUCTION_FIXTURE = {
 const PRIVATE_FIXTURE = {
   SUPABASE_SERVICE_ROLE_KEY: 'super-secret-service-role',
   GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '{"client_email":"play@example.com"}',
-  GOOGLE_PLAY_RTDN_SECRET: 'rtdn-example',
+  GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT: 'studyflow-rtdn@example.iam.gserviceaccount.com',
+  GOOGLE_PLAY_RTDN_AUDIENCE: 'https://example.supabase.co/functions/v1/play-billing-rtdn',
   AI_API_KEY: 'sk-ai-secret',
   GEMINI_API_KEY: 'gemini-secret',
 } as const;
@@ -124,7 +125,8 @@ describe('production Expo config', () => {
     const extraJson = JSON.stringify(extra);
     expect(extraJson).not.toContain(PRIVATE_FIXTURE.SUPABASE_SERVICE_ROLE_KEY);
     expect(extraJson).not.toContain(PRIVATE_FIXTURE.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON);
-    expect(extraJson).not.toContain(PRIVATE_FIXTURE.GOOGLE_PLAY_RTDN_SECRET);
+    expect(extraJson).not.toContain(PRIVATE_FIXTURE.GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT);
+    expect(extraJson).not.toContain(PRIVATE_FIXTURE.GOOGLE_PLAY_RTDN_AUDIENCE);
     expect(extraJson).not.toContain(PRIVATE_FIXTURE.AI_API_KEY);
     expect(extraJson).not.toContain(PRIVATE_FIXTURE.GEMINI_API_KEY);
     expect(extra).not.toHaveProperty('SUPABASE_SERVICE_ROLE_KEY');

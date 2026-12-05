@@ -4,20 +4,53 @@ import type { PlaySubscriptionRow } from './play-types.ts';
 import type { PlaySubscriptionStore } from './play-verify.ts';
 import { PlayVerifyError } from './play-verify.ts';
 
+const SUBSCRIPTION_COLUMNS =
+  'user_id, provider, entitlement_id, entitlement_ids, product_id, state, expires_at, will_renew, purchase_token, order_id, linked_purchase_token, play_state, updated_at';
+
+function asRow(data: PlaySubscriptionRow | null | undefined) {
+  return data?.user_id ? data : null;
+}
+
 export function createPlaySubscriptionStore(admin: SupabaseClient): PlaySubscriptionStore {
   return {
     async findByPurchaseToken(token: string) {
       const { data, error } = await admin
         .from('subscriptions')
-        .select('user_id')
+        .select(SUBSCRIPTION_COLUMNS)
         .eq('purchase_token', token)
         .maybeSingle();
       if (error) throw new PlayVerifyError(error.message || 'Unable to look up the purchase token.', 500, 'store_lookup');
-      return data?.user_id ? { user_id: String(data.user_id) } : null;
+      if (data) return asRow(data as PlaySubscriptionRow);
+      const linked = await admin
+        .from('subscriptions')
+        .select(SUBSCRIPTION_COLUMNS)
+        .eq('linked_purchase_token', token)
+        .maybeSingle();
+      if (linked.error) {
+        throw new PlayVerifyError(linked.error.message || 'Unable to look up the purchase token.', 500, 'store_lookup');
+      }
+      return asRow(linked.data as PlaySubscriptionRow | null);
+    },
+    async findByUserId(userId: string) {
+      const { data, error } = await admin
+        .from('subscriptions')
+        .select(SUBSCRIPTION_COLUMNS)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) throw new PlayVerifyError(error.message || 'Unable to look up the subscription.', 500, 'store_lookup');
+      return asRow(data as PlaySubscriptionRow | null);
     },
     async upsert(row: PlaySubscriptionRow) {
-      const { error } = await admin.from('subscriptions').upsert(row);
-      if (error) throw new PlayVerifyError(error.message || 'Unable to store the verified subscription.', 500, 'store_upsert');
+      const { error } = await admin.rpc('upsert_play_subscription', { p_row: row });
+      if (!error) return;
+      const message = error.message || 'Unable to store the verified subscription.';
+      if (/token_in_use/.test(message)) {
+        throw new PlayVerifyError('This Google Play purchase already belongs to another Study Flow account.', 403, 'token_in_use');
+      }
+      if (/linked_token_in_use/.test(message)) {
+        throw new PlayVerifyError('This Google Play purchase already belongs to another Study Flow account.', 403, 'linked_token_in_use');
+      }
+      throw new PlayVerifyError(message, 500, 'store_upsert');
     },
   };
 }

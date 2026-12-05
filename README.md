@@ -45,8 +45,8 @@ Do not paste secrets into the app, git, or chat. Configure them in the provider 
    - Enable Email and Google providers
    - Google redirect: the Supabase callback URL, not an arbitrary extra URL
    - App return scheme: `studyflow://`
-   - Edge Function secrets: `SUPABASE_SERVICE_ROLE_KEY`, `AI_API_KEY`, optional `AI_API_URL` / `AI_MODEL`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_RTDN_SECRET`
-   - Deploy: `ai-generate`, `delete-account`, `admin-stats`, `play-billing-sync`, `play-billing-rtdn` (`--no-verify-jwt` for RTDN)
+   - Edge Function secrets: `SUPABASE_SERVICE_ROLE_KEY`, `AI_API_KEY`, optional `AI_API_URL` / `AI_MODEL`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT`, `GOOGLE_PLAY_RTDN_AUDIENCE`
+   - Deploy: `ai-generate`, `delete-account`, `admin-stats`, `play-billing-sync`, `play-billing-rtdn` (`--no-verify-jwt` for RTDN; the function verifies Google Pub/Sub OIDC itself)
 
 2. **Google Play Billing**
    - Package: `com.prabhjotkaur.studyflow`

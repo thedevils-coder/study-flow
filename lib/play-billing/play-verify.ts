@@ -155,9 +155,53 @@ export function clientSnapshotFromMapped(mapped: MappedPlayPurchase) {
 }
 
 export type PlaySubscriptionStore = {
-  findByPurchaseToken(token: string): Promise<{ user_id: string } | null>;
+  findByPurchaseToken(token: string): Promise<PlaySubscriptionRow | { user_id: string } | null>;
+  findByUserId(userId: string): Promise<PlaySubscriptionRow | null>;
   upsert(row: PlaySubscriptionRow): Promise<void>;
 };
+
+export const PLAY_STATE_RANK: Record<string, number> = {
+  none: 0,
+  pending: 5,
+  active: 10,
+  ending: 15,
+  cancelled: 20,
+  failed: 30,
+  expired: 40,
+  refunded: 50,
+};
+
+export function playStateRank(state: string | null | undefined) {
+  return PLAY_STATE_RANK[String(state || '')] ?? 0;
+}
+
+export function shouldReplaceSubscription(
+  existing: PlaySubscriptionRow | null | undefined,
+  incoming: PlaySubscriptionRow,
+) {
+  if (!existing) return true;
+  if (
+    existing.linked_purchase_token &&
+    existing.linked_purchase_token === incoming.purchase_token &&
+    existing.purchase_token !== incoming.purchase_token
+  ) {
+    return false;
+  }
+  if (incoming.linked_purchase_token && incoming.linked_purchase_token === existing.purchase_token) {
+    return true;
+  }
+
+  const incomingExpiry = Date.parse(incoming.expires_at || '');
+  const existingExpiry = Date.parse(existing.expires_at || '');
+  const incomingMs = Number.isFinite(incomingExpiry) ? incomingExpiry : null;
+  const existingMs = Number.isFinite(existingExpiry) ? existingExpiry : null;
+  if (incomingMs != null && existingMs != null) {
+    if (incomingMs > existingMs) return incoming.state !== 'pending';
+    if (incomingMs < existingMs) return false;
+  }
+
+  return playStateRank(incoming.state) >= playStateRank(existing.state);
+}
 
 export async function assertTokenOwnership(
   store: PlaySubscriptionStore,
@@ -184,7 +228,18 @@ export async function persistVerifiedPurchase(
   mapped: MappedPlayPurchase,
 ) {
   await assertTokenOwnership(store, userId, purchaseToken, mapped.linkedPurchaseToken);
-  await store.upsert(subscriptionWriteFromMapped(userId, purchaseToken, mapped));
+  const incoming = subscriptionWriteFromMapped(userId, purchaseToken, mapped);
+  const existing =
+    (await store.findByUserId(userId)) ||
+    ((await store.findByPurchaseToken(purchaseToken)) as PlaySubscriptionRow | null) ||
+    (mapped.linkedPurchaseToken
+      ? ((await store.findByPurchaseToken(mapped.linkedPurchaseToken)) as PlaySubscriptionRow | null)
+      : null);
+  if (!shouldReplaceSubscription(existing && 'purchase_token' in existing ? existing : null, incoming)) {
+    return existing;
+  }
+  await store.upsert(incoming);
+  return incoming;
 }
 
 export function rtdnUserId(

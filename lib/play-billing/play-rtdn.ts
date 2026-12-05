@@ -1,15 +1,13 @@
 import { PLAY_PACKAGE_NAME } from '../play-subscription';
+import { type RtdnAuthInput, verifyGoogleOidcJwt } from './google-oidc';
 import type { DeveloperNotification, PubSubPush } from './play-types';
 import { PlayVerifyError, requirePurchaseToken } from './play-verify';
 
-export function assertRtdnSecret(expected: string | undefined, authorization: string | null | undefined) {
-  const secret = expected?.trim() ?? '';
-  if (!secret) {
-    throw new PlayVerifyError('GOOGLE_PLAY_RTDN_SECRET is not configured.', 401, 'missing_secret');
-  }
-  if ((authorization || '') !== `Bearer ${secret}`) {
-    throw new PlayVerifyError('Unauthorized', 401, 'invalid_secret');
-  }
+export type { RtdnAuthInput } from './google-oidc';
+export { verifyGoogleOidcJwt } from './google-oidc';
+
+export async function assertRtdnGoogleOidc(input: RtdnAuthInput) {
+  return verifyGoogleOidcJwt(input);
 }
 
 function padBase64(value: string) {

@@ -131,7 +131,29 @@ describe('Google Play Billing Library 8+', () => {
         PRODUCT_IDS.proMonthly,
       ),
     ).toBe('offer-1');
+    expect(
+      offerTokenForSubscription(
+        {
+          id: PRODUCT_IDS.proMonthly,
+          subscriptionOffers: [
+            { id: 'trial', offerTokenAndroid: 'promo' },
+            { id: undefined, offerTokenAndroid: 'base-plan' },
+          ],
+        },
+        PRODUCT_IDS.proMonthly,
+      ),
+    ).toBe('base-plan');
     expect(offerTokenForSubscription({ id: PRODUCT_IDS.proMonthly, subscriptionOffers: [] }, PRODUCT_IDS.proMonthly)).toBeNull();
+  });
+
+  it('verifies then finishes purchases and restores only Pro SKUs', () => {
+    const verifyIndex = subscriptions.indexOf('syncVerifiedPurchase');
+    const finishIndex = subscriptions.indexOf('finishIfNeeded');
+    expect(verifyIndex).toBeGreaterThan(0);
+    expect(finishIndex).toBeGreaterThan(verifyIndex);
+    expect(subscriptions).toMatch(/PLAY_PRO_PRODUCT_IDS\.includes/);
+    expect(subscriptions).toMatch(/purchaseState === 'pending'/);
+    expect(subscriptions).toMatch(/immediate\.purchaseToken/);
   });
 });
 

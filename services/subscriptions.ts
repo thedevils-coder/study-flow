@@ -104,7 +104,7 @@ export async function configurePurchases(userId: string) {
   try {
     logAppEvent('billing', 'configure_start', { platform: Platform.OS, packageName: PLAY_PACKAGE_NAME });
     const connected = await iap.initConnection();
-    if (!connected) {
+    if (connected === false) {
       throw new BillingFailure({
         message: 'Google Play Billing did not connect. Use an EAS Android build signed for com.prabhjotkaur.studyflow.',
         stage: 'configure',
@@ -356,7 +356,7 @@ export async function purchaseProduct(productId: ProductId, session: UserSession
       },
     });
     const immediate = pickPurchase(requested, productId);
-    if (immediate) {
+    if (immediate && 'purchaseToken' in immediate && immediate.purchaseToken) {
       pending.cancel();
       return verifyAndFinish(iap, immediate, session);
     }
@@ -394,7 +394,11 @@ export async function restorePurchases(session: UserSession) {
     rethrowPurchase(error, 'restore');
   }
 
-  const playPurchases = purchases.filter((item) => item.purchaseToken && item.purchaseState !== 'pending');
+  const playPurchases = purchases.filter((item) => {
+    if (!item.purchaseToken || item.purchaseState === 'pending') return false;
+    const sku = item.productId || item.ids?.[0];
+    return Boolean(sku && PLAY_PRO_PRODUCT_IDS.includes(sku as (typeof PLAY_PRO_PRODUCT_IDS)[number]));
+  });
   if (!playPurchases.length) {
     return snapshotFromSession(await hydrateProfile(session));
   }

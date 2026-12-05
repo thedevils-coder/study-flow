@@ -9,9 +9,10 @@ export type PlayProductLike = {
 };
 
 export function offerTokenForSubscription(product: PlayProductLike, sku: string): string | null {
-  const offers = product.subscriptionOffers ?? [];
-  const matching = offers.find(
-    (item) => item.offerTokenAndroid && (!item.id || item.id === sku || item.id === product.id),
-  );
-  return matching?.offerTokenAndroid ?? offers.find((item) => item.offerTokenAndroid)?.offerTokenAndroid ?? null;
+  const offers = (product.subscriptionOffers ?? []).filter((item) => Boolean(item.offerTokenAndroid));
+  if (!offers.length) return null;
+  const basePlan = offers.find((item) => !item.id);
+  if (basePlan?.offerTokenAndroid) return basePlan.offerTokenAndroid;
+  const matching = offers.find((item) => item.id === sku || item.id === product.id);
+  return (matching ?? offers[0])?.offerTokenAndroid ?? null;
 }
