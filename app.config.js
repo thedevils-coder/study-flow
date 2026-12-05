@@ -10,14 +10,25 @@
  * embedded bundle instead of crashing.
  *
  * EAS_BUILD_PROFILE is read here in Node during prebuild / config evaluation.
- * That value is not inlined into client JS; production vs test AdMob IDs are
- * written into `extra.ads` instead.
+ * That value is not inlined into client JS; production vs TEST_ADS AdMob IDs
+ * are written into `extra.ads` instead.
  */
 const { GOOGLE_TEST_AD_IDS, isGoogleTestAdId } = require('./lib/google-test-ads');
 
 function publicString(name) {
   const value = process.env[name];
   return value && String(value).trim() ? String(value).trim() : '';
+}
+
+function productionAdIdsFromEnv() {
+  return {
+    androidAppId: publicString('EXPO_PUBLIC_ADMOB_ANDROID_APP_ID'),
+    androidBanner: publicString('EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID'),
+    androidInterstitial: publicString('EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID'),
+    iosAppId: publicString('EXPO_PUBLIC_ADMOB_IOS_APP_ID'),
+    iosBanner: publicString('EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID'),
+    iosInterstitial: publicString('EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID'),
+  };
 }
 
 function assertProductionPublicConfig() {
@@ -36,43 +47,50 @@ function assertProductionPublicConfig() {
     );
   }
 
-  const productionAdIds = [
-    publicString('EXPO_PUBLIC_ADMOB_ANDROID_APP_ID'),
-    publicString('EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID'),
-    publicString('EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID'),
-  ];
-  if (productionAdIds.some(isGoogleTestAdId)) {
+  const productionAdIds = productionAdIdsFromEnv();
+  const androidIds = [productionAdIds.androidAppId, productionAdIds.androidBanner, productionAdIds.androidInterstitial];
+  if (androidIds.some(isGoogleTestAdId)) {
     throw new Error(
       'Production AdMob IDs must be real AdMob units, not Google test IDs (publisher 3940256099942544).',
     );
   }
 }
 
+function productionAdsConfig() {
+  const ids = productionAdIdsFromEnv();
+  return {
+    testAds: false,
+    useProductionIds: true,
+    ...ids,
+    testDeviceIds: publicString('EXPO_PUBLIC_ADMOB_TEST_DEVICE_IDS'),
+  };
+}
+
+function testAdsConfig() {
+  return {
+    testAds: true,
+    useProductionIds: false,
+    androidAppId: GOOGLE_TEST_AD_IDS.androidAppId,
+    androidBanner: GOOGLE_TEST_AD_IDS.androidBanner,
+    androidInterstitial: GOOGLE_TEST_AD_IDS.androidInterstitial,
+    iosAppId: GOOGLE_TEST_AD_IDS.iosAppId,
+    iosBanner: GOOGLE_TEST_AD_IDS.iosBanner,
+    iosInterstitial: GOOGLE_TEST_AD_IDS.iosInterstitial,
+    testDeviceIds: publicString('EXPO_PUBLIC_ADMOB_TEST_DEVICE_IDS'),
+  };
+}
+
 module.exports = ({ config }) => {
   const isProductionBuild = process.env.EAS_BUILD_PROFILE === 'production';
   if (isProductionBuild) assertProductionPublicConfig();
 
-  const ads = isProductionBuild
-    ? {
-        useProductionIds: true,
-        androidAppId: publicString('EXPO_PUBLIC_ADMOB_ANDROID_APP_ID'),
-        androidBanner: publicString('EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID'),
-        androidInterstitial: publicString('EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID'),
-        iosAppId: publicString('EXPO_PUBLIC_ADMOB_IOS_APP_ID'),
-        iosBanner: publicString('EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID'),
-        iosInterstitial: publicString('EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID'),
-        testDeviceIds: publicString('EXPO_PUBLIC_ADMOB_TEST_DEVICE_IDS'),
-      }
-    : {
-        useProductionIds: false,
-        androidAppId: GOOGLE_TEST_AD_IDS.androidAppId,
-        androidBanner: GOOGLE_TEST_AD_IDS.androidBanner,
-        androidInterstitial: GOOGLE_TEST_AD_IDS.androidInterstitial,
-        iosAppId: GOOGLE_TEST_AD_IDS.iosAppId,
-        iosBanner: GOOGLE_TEST_AD_IDS.iosBanner,
-        iosInterstitial: GOOGLE_TEST_AD_IDS.iosInterstitial,
-        testDeviceIds: publicString('EXPO_PUBLIC_ADMOB_TEST_DEVICE_IDS'),
-      };
+  const ads = isProductionBuild ? productionAdsConfig() : testAdsConfig();
+  if (isProductionBuild && (ads.testAds || [ads.androidAppId, ads.androidBanner, ads.androidInterstitial].some(isGoogleTestAdId))) {
+    throw new Error('Production ads config leaked TEST_ADS demo units.');
+  }
+  if (!isProductionBuild && (!ads.testAds || !isGoogleTestAdId(ads.androidBanner) || !isGoogleTestAdId(ads.androidInterstitial))) {
+    throw new Error('TEST_ADS builds must use Google demo banner and interstitial units.');
+  }
 
   return {
     ...config,

@@ -13,6 +13,11 @@ function extraAdString(key: string) {
   return extraString(extraAds(), key);
 }
 
+export function isTestAdsBuild() {
+  const value = extraAds().testAds;
+  return value === true || value === 'true';
+}
+
 /**
  * Ad unit IDs come from Expo extra first. app.config.js writes production IDs
  * only for EAS production, and official Google test IDs for every other profile.
@@ -40,9 +45,9 @@ export function interstitialAdUnitId(platform: 'android' | 'ios' | 'web' | strin
 export { adUnitLooksConfigured, isGoogleTestAdId } from '@/lib/ad-unit';
 
 export function adTestDeviceIds() {
-  return parseTestDeviceIds(extraAdString('testDeviceIds'));
+  return parseTestDeviceIds(extraAdString('testDeviceIds'), { includeEmulator: isTestAdsBuild() });
 }
 
 export function usingGoogleTestAds(platform: 'android' | 'ios' | 'web' | string) {
-  return isGoogleTestAdId(bannerAdUnitId(platform)) && isGoogleTestAdId(interstitialAdUnitId(platform));
+  return isTestAdsBuild() && isGoogleTestAdId(bannerAdUnitId(platform)) && isGoogleTestAdId(interstitialAdUnitId(platform));
 }

@@ -39,10 +39,10 @@ describe('ad eligibility', () => {
     ).toBe(false);
   });
 
-  it('keeps official Google test IDs as development defaults for banners and interstitials', () => {
-    expect(GOOGLE_TEST_AD_IDS.androidAppId).toMatch(/^ca-app-pub-3940256099942544~/);
-    expect(GOOGLE_TEST_AD_IDS.androidBanner).toMatch(/^ca-app-pub-3940256099942544\//);
-    expect(GOOGLE_TEST_AD_IDS.androidInterstitial).toMatch(/^ca-app-pub-3940256099942544\//);
+  it('keeps official Google demo IDs as TEST_ADS defaults for banners and interstitials', () => {
+    expect(GOOGLE_TEST_AD_IDS.androidAppId).toBe('ca-app-pub-3940256099942544~3347511713');
+    expect(GOOGLE_TEST_AD_IDS.androidBanner).toBe('ca-app-pub-3940256099942544/9214589741');
+    expect(GOOGLE_TEST_AD_IDS.androidInterstitial).toBe('ca-app-pub-3940256099942544/1033173712');
     expect(GOOGLE_TEST_AD_IDS.androidBanner).not.toBe(GOOGLE_TEST_AD_IDS.androidInterstitial);
   });
 
@@ -105,11 +105,15 @@ describe('ad eligibility', () => {
     expect(provider).toMatch(/setRequestConfiguration/);
     expect(provider).toMatch(/AD_CONSENT_TIMEOUT_MS/);
     expect(provider).toMatch(/usingTestAds/);
+    expect(provider).toMatch(/AdsConsentDebugGeography\.OTHER/);
+    expect(provider).not.toMatch(/shouldRequestAdsAfterConsent\(\{ canRequestAds, usingTestAds \}\)/);
     expect(banner).toMatch(/adsReady/);
     expect(banner).toMatch(/onLayout/);
     expect(banner).toMatch(/width: '100%'/);
-    expect(shouldRequestAdsAfterConsent({ canRequestAds: false, usingTestAds: true })).toBe(true);
+    expect(banner).toMatch(/banner_request/);
+    expect(shouldRequestAdsAfterConsent({ canRequestAds: false, usingTestAds: true })).toBe(false);
     expect(shouldRequestAdsAfterConsent({ canRequestAds: false, usingTestAds: false })).toBe(false);
+    expect(shouldRequestAdsAfterConsent({ canRequestAds: true, usingTestAds: true })).toBe(true);
     expect(resolvedCanRequestAds({ consentEstablished: false, sdkCanRequestAds: true })).toBe(false);
     expect(resolvedCanRequestAds({ consentEstablished: false })).toBe(false);
     expect(resolvedCanRequestAds({ consentEstablished: true, sdkCanRequestAds: true })).toBe(true);
@@ -117,18 +121,13 @@ describe('ad eligibility', () => {
     expect(
       shouldRequestAdsAfterConsent({
         canRequestAds: resolvedCanRequestAds({ consentEstablished: false, sdkCanRequestAds: true }),
-        usingTestAds: false,
-      }),
-    ).toBe(false);
-    expect(
-      shouldRequestAdsAfterConsent({
-        canRequestAds: resolvedCanRequestAds({ consentEstablished: false }),
         usingTestAds: true,
       }),
-    ).toBe(true);
+    ).toBe(false);
     expect(provider).toMatch(/resolvedCanRequestAds/);
     expect(provider).toMatch(/consentEstablished/);
     expect(parseTestDeviceIds('ABC123, DEF456')).toEqual(['EMULATOR', 'ABC123', 'DEF456']);
+    expect(parseTestDeviceIds('ABC123', { includeEmulator: false })).toEqual(['ABC123']);
     expect(AD_CONSENT_TIMEOUT_MS).toBe(8_000);
     expect(banner).toMatch(/MAX_BANNER_RETRIES/);
     expect(banner).toMatch(/setAttempt/);
@@ -192,6 +191,9 @@ describe('ad eligibility', () => {
     const appConfig = readFileSync(path.resolve(__dirname, '../app.config.js'), 'utf8');
     expect(appConfig).toMatch(/EAS_BUILD_PROFILE === 'production'/);
     expect(appConfig).toMatch(/useProductionIds/);
+    expect(appConfig).toMatch(/testAds/);
     expect(appConfig).toMatch(/assertProductionPublicConfig/);
+    expect(appConfig).toMatch(/testAdsConfig/);
+    expect(appConfig).toMatch(/productionAdsConfig/);
   });
 });
