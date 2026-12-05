@@ -22,16 +22,6 @@ These are account actions, not application-code gaps.
 | Google Play package name | Edge Function secret `GOOGLE_PLAY_PACKAGE_NAME` | `com.prabhjotkaur.studyflow` |
 | Play Real-time developer notifications | Edge Function secret `GOOGLE_PLAY_RTDN_SECRET` | Deploy `play-billing-rtdn --no-verify-jwt`. Pub/Sub push must send `Authorization: Bearer <GOOGLE_PLAY_RTDN_SECRET>`. |
 | Google Play app + subscriptions | Play Console | Required before production IAP works. Basic is free; Pro is ₹299/month or ₹2,500/year. Products `studyflow_pro_monthly` and `studyflow_pro_yearly` need active base plans. Use a license tester and install from the Play testing track. |
-
-### Google Play Console and Pub/Sub (manual)
-
-1. Play Console → Monetize → Products: keep `studyflow_pro_monthly` and `studyflow_pro_yearly` Active with Active base plans. Do not change product IDs or prices.
-2. Create or reuse a Google Cloud service account. In Play Console → Users and permissions, grant it financial / order access for `com.prabhjotkaur.studyflow`. Enable the Android Publisher API.
-3. Put the service-account JSON in the Edge Function secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. Set `GOOGLE_PLAY_PACKAGE_NAME=com.prabhjotkaur.studyflow`.
-4. Create a Cloud Pub/Sub topic. Add a push subscription to `https://<project-ref>.supabase.co/functions/v1/play-billing-rtdn` with a secret header `Authorization: Bearer <GOOGLE_PLAY_RTDN_SECRET>` (or an equivalent push auth token that the function receives as that Bearer value).
-5. Play Console → Monetization setup → Real-time developer notifications → that Pub/Sub topic.
-6. Deploy `play-billing-sync` (JWT required) and `play-billing-rtdn` (`--no-verify-jwt`). Apply `supabase/migrations/202612050001_google_play_billing.sql`.
-7. After this Play path is live, delete any leftover public SDK keys or webhook secrets from the previous purchase provider. Do not keep those values in EAS or Edge Function env.
 | AdMob Android App ID | EAS production env `EXPO_PUBLIC_ADMOB_ANDROID_APP_ID` | Production only. Development, preview, and local (`TEST_ADS`) use Google demo App ID `ca-app-pub-3940256099942544~3347511713`. |
 | AdMob iOS App ID | EAS production env `EXPO_PUBLIC_ADMOB_IOS_APP_ID` | Optional unless shipping iOS. |
 | AdMob Android banner / interstitial unit IDs | EAS production env `EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID` and `EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID` | Study Flow does not use native ads. Production builds fail if these are missing or set to Google demo IDs. `TEST_ADS` builds always use Google demo banner `ca-app-pub-3940256099942544/9214589741` and interstitial `ca-app-pub-3940256099942544/1033173712`. |
@@ -42,3 +32,13 @@ These are account actions, not application-code gaps.
 | Tester / Demo account | Not shown in the public app or website | Existing Supabase tester data is left in place. |
 
 Android package: `com.prabhjotkaur.studyflow`
+
+### Google Play Console and Pub/Sub (manual)
+
+1. Play Console → Monetize → Products: keep `studyflow_pro_monthly` and `studyflow_pro_yearly` Active with Active base plans. Do not change product IDs or prices.
+2. Create or reuse a Google Cloud service account. In Play Console → Users and permissions, grant it financial / order access for `com.prabhjotkaur.studyflow`. Enable the Android Publisher API.
+3. Put the service-account JSON in the Edge Function secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. Set `GOOGLE_PLAY_PACKAGE_NAME=com.prabhjotkaur.studyflow`.
+4. Create a Cloud Pub/Sub topic. Add a push subscription to `https://<project-ref>.supabase.co/functions/v1/play-billing-rtdn` with a secret header `Authorization: Bearer <GOOGLE_PLAY_RTDN_SECRET>` (or an equivalent push auth token that the function receives as that Bearer value).
+5. Play Console → Monetization setup → Real-time developer notifications → that Pub/Sub topic. Use `verify_jwt=false` on the Pub/Sub push if Google cannot mint a Supabase JWT.
+6. Deploy `play-billing-sync` (JWT required) and `play-billing-rtdn` (`--no-verify-jwt`). Apply `supabase/migrations/202612050001_google_play_billing.sql`.
+7. After this Play path is live, delete any leftover public SDK keys or webhook secrets from the previous purchase provider. Do not keep those values in EAS or Edge Function env.
