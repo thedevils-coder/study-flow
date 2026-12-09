@@ -19,6 +19,11 @@ export type BillingDiagnosticSnapshot = {
   configured: boolean;
   packageName: string;
   productIds?: string[];
+  sku?: string;
+  productStatus?: string;
+  offerCount?: number;
+  tokenAvailable?: boolean;
+  basePlanIds?: string[];
   at: string;
 };
 
@@ -50,6 +55,7 @@ export function recordBillingDiagnostic(
     underlying: valueToSafeBillingText(update.underlying ?? last.underlying),
     readable: valueToSafeBillingText(update.readable ?? last.readable),
     productIds: (update.productIds ?? last.productIds)?.slice(0, 8),
+    basePlanIds: (update.basePlanIds ?? last.basePlanIds)?.slice(0, 8),
     at: new Date().toISOString(),
   };
   logAppEvent('billing', `${update.stage}_status`, {
@@ -57,6 +63,11 @@ export function recordBillingDiagnostic(
     readable: last.readable,
     configured: last.configured,
     productIds: last.productIds?.join(','),
+    sku: last.sku,
+    productStatus: last.productStatus,
+    offerCount: last.offerCount,
+    offerReady: last.tokenAvailable,
+    basePlanIds: last.basePlanIds?.join(','),
   });
   return last;
 }
@@ -85,8 +96,15 @@ export function formatBillingDiagnostic(snapshot: BillingDiagnosticSnapshot = la
     `Play Billing ready: ${snapshot.configured ? 'yes' : 'no'}`,
     `Products: ${products}`,
   ];
+  if (snapshot.sku) lines.push(`SKU: ${snapshot.sku}`);
+  if (snapshot.productStatus) lines.push(`Product status: ${snapshot.productStatus}`);
+  if (typeof snapshot.offerCount === 'number') lines.push(`Offers: ${snapshot.offerCount}`);
+  if (typeof snapshot.tokenAvailable === 'boolean') {
+    lines.push(`Offer token: ${snapshot.tokenAvailable ? 'present' : 'missing'}`);
+  }
+  if (snapshot.basePlanIds?.length) lines.push(`Base plans: ${snapshot.basePlanIds.join(', ')}`);
   if (snapshot.underlying) lines.push(`Store detail: ${snapshot.underlying}`);
   else if (snapshot.message) lines.push(`Detail: ${valueToSafeBillingText(snapshot.message)}`);
-  lines.push('This summary never includes API keys. Screenshot it if billing fails.');
+  lines.push('This summary never includes API keys or offer tokens. Screenshot it if billing fails.');
   return lines.join('\n');
 }

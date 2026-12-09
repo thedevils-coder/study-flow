@@ -10,10 +10,20 @@ import {
   toBillingFailure,
   type BillingStage,
 } from '@/lib/billing-errors';
-import { recordBillingDiagnostic, recordBillingError } from '@/lib/billing-diagnostics';
+import {
+  recordBillingDiagnostic,
+  recordBillingError,
+  type BillingDiagnosticSnapshot,
+} from '@/lib/billing-diagnostics';
 import { snapshotFromSession, type SubscriptionSnapshot } from '@/lib/billing-snapshot';
 import { logAppEvent } from '@/lib/diagnostics';
-import { offerTokenForSubscription } from '@/lib/play-offers';
+import {
+  formatPlayOfferDiagnostic,
+  inspectPlayOffers,
+  missingOfferTokenMessage,
+  offerTokenForSubscription,
+  playOfferLogDetails,
+} from '@/lib/play-offers';
 import { PLAY_PACKAGE_NAME, PLAY_PRO_PRODUCT_IDS } from '@/lib/play-subscription';
 import { isPaidProductId } from '@/lib/products';
 import { isSupabaseConfigured } from '@/lib/config';
@@ -61,14 +71,18 @@ async function loadIap(): Promise<ExpoIapModule | null> {
   }
 }
 
-function logBillingFailure(stage: BillingStage, error: unknown, extra?: Record<string, unknown>) {
+function logBillingFailure(stage: BillingStage, error: unknown, extra?: Partial<BillingDiagnosticSnapshot>) {
   recordBillingError(stage, error, {
     configured: Boolean(configuredForUser),
     ...extra,
   });
   logAppEvent('billing', `${stage}_failed`, {
     code: error instanceof BillingFailure ? error.code : undefined,
-    ...extra,
+    sku: extra?.sku,
+    productStatus: extra?.productStatus,
+    offerCount: extra?.offerCount,
+    offerReady: extra?.tokenAvailable,
+    basePlanIds: extra?.basePlanIds?.join(',') || undefined,
   });
 }
 
@@ -159,10 +173,14 @@ export async function listStoreSubscriptionProducts(): Promise<StoreSubscription
   if (!iap) return [];
   try {
     const products = await fetchSubscriptionCatalog(iap);
+    const inspections = products.map((item) => inspectPlayOffers(item, item.id));
     recordBillingDiagnostic({
       stage: 'products',
       configured: true,
       productIds: products.map((item) => item.id),
+      offerCount: inspections.reduce((total, item) => total + item.offerCount, 0),
+      tokenAvailable: inspections.some((item) => item.tokenAvailable),
+      basePlanIds: [...new Set(inspections.flatMap((item) => item.basePlanIds))],
       message: products.length ? 'store products loaded' : 'no store products',
     });
     return products.flatMap((product) => {
@@ -335,12 +353,36 @@ export async function purchaseProduct(productId: ProductId, session: UserSession
     });
   }
 
+  const inspection = inspectPlayOffers(product, productId);
+  logAppEvent('billing', 'offer_inspect', playOfferLogDetails(inspection));
+  recordBillingDiagnostic({
+    stage: 'products',
+    configured: true,
+    sku: inspection.sku,
+    productStatus: inspection.productStatus,
+    offerCount: inspection.offerCount,
+    tokenAvailable: inspection.tokenAvailable,
+    basePlanIds: inspection.basePlanIds,
+    productIds: products.map((item) => item.id),
+    message: formatPlayOfferDiagnostic(inspection),
+  });
+
   const offerToken = offerTokenForSubscription(product, productId);
   if (!offerToken) {
-    throw new BillingFailure({
-      message: `Google Play did not return an offer token for ${productId}. Create a base plan for this product in Play Console.`,
+    const failure = new BillingFailure({
+      message: missingOfferTokenMessage(inspection),
       stage: 'products',
+      code: inspection.productStatus === 'no-offers-available' ? 'no-offers-available' : 'missing-offer-token',
+      readable: inspection.productStatus,
     });
+    logBillingFailure('products', failure, {
+      sku: inspection.sku,
+      productStatus: inspection.productStatus,
+      offerCount: inspection.offerCount,
+      tokenAvailable: inspection.tokenAvailable,
+      basePlanIds: inspection.basePlanIds,
+    });
+    throw failure;
   }
 
   const pending = waitForPurchase(iap, productId);
