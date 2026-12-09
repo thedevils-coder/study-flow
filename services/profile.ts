@@ -59,8 +59,9 @@ export async function hydrateProfile(session: UserSession): Promise<UserSession>
     ].filter(Boolean);
 
     next.plan = planFromVerifiedPurchase({
-      entitlements: next.entitlements,
       productId: subscriptionRow.product_id,
+      state: next.subscriptionStatus,
+      expiresAt: subscriptionRow.expires_at,
     });
   } else {
     next.plan = next.plan === 'pro' ? 'pro' : 'basic';

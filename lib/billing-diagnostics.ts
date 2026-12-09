@@ -1,14 +1,14 @@
 import {
   type BillingStage,
-  type PlayBillingKeyKind,
   purchaseErrorCode,
   purchaseReadableCode,
   purchaseUnderlyingMessage,
   valueToSafeBillingText,
 } from '@/lib/billing-errors';
+import { PLAY_PACKAGE_NAME } from '@/lib/play-subscription';
 import { logAppEvent } from '@/lib/diagnostics';
 
-export const ANDROID_APPLICATION_ID = 'com.prabhjotkaur.studyflow';
+export const ANDROID_APPLICATION_ID = PLAY_PACKAGE_NAME;
 
 export type BillingDiagnosticSnapshot = {
   stage: BillingStage | 'ready' | 'idle';
@@ -17,9 +17,7 @@ export type BillingDiagnosticSnapshot = {
   message: string;
   underlying: string;
   configured: boolean;
-  androidKeyKind: PlayBillingKeyKind;
   packageName: string;
-  offeringCount?: number;
   productIds?: string[];
   at: string;
 };
@@ -31,7 +29,6 @@ const emptySnapshot = (): BillingDiagnosticSnapshot => ({
   message: '',
   underlying: '',
   configured: false,
-  androidKeyKind: 'missing',
   packageName: ANDROID_APPLICATION_ID,
   at: '',
 });
@@ -42,7 +39,9 @@ export function getBillingDiagnostic() {
   return last;
 }
 
-export function recordBillingDiagnostic(update: Partial<BillingDiagnosticSnapshot> & { stage: BillingDiagnosticSnapshot['stage'] }) {
+export function recordBillingDiagnostic(
+  update: Partial<BillingDiagnosticSnapshot> & { stage: BillingDiagnosticSnapshot['stage'] },
+) {
   last = {
     ...last,
     ...update,
@@ -57,8 +56,6 @@ export function recordBillingDiagnostic(update: Partial<BillingDiagnosticSnapsho
     code: last.code,
     readable: last.readable,
     configured: last.configured,
-    androidKeyKind: last.androidKeyKind,
-    offeringCount: last.offeringCount,
     productIds: last.productIds?.join(','),
   });
   return last;
@@ -84,10 +81,8 @@ export function formatBillingDiagnostic(snapshot: BillingDiagnosticSnapshot = la
     `Play billing stage: ${snapshot.stage}`,
     `Error code: ${snapshot.code || 'none'}`,
     `SDK code: ${snapshot.readable || 'none'}`,
-    `Public Android key: ${snapshot.androidKeyKind}`,
     `Package: ${snapshot.packageName}`,
-    `SDK ready: ${snapshot.configured ? 'yes' : 'no'}`,
-    `Offerings: ${snapshot.offeringCount ?? 'n/a'}`,
+    `Play Billing ready: ${snapshot.configured ? 'yes' : 'no'}`,
     `Products: ${products}`,
   ];
   if (snapshot.underlying) lines.push(`Store detail: ${snapshot.underlying}`);

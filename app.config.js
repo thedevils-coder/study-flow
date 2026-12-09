@@ -38,7 +38,6 @@ function assertProductionPublicConfig() {
     'EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID',
     'EXPO_PUBLIC_SUPABASE_URL',
     'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
-    'EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY',
   ].filter((name) => !publicString(name));
 
   if (missing.length) {
@@ -55,12 +54,6 @@ function assertProductionPublicConfig() {
     );
   }
 
-  const androidPlayKey = publicString('EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY');
-  if (androidPlayKey && !androidPlayKey.startsWith('goog_')) {
-    throw new Error(
-      'Production EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY must be the Google Play public SDK key (goog_...) for com.prabhjotkaur.studyflow, not an Apple or Test Store key.',
-    );
-  }
 }
 
 function productionAdsConfig() {
@@ -109,9 +102,6 @@ module.exports = ({ config }) => {
       ads,
       EXPO_PUBLIC_SUPABASE_URL: publicString('EXPO_PUBLIC_SUPABASE_URL'),
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publicString('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'),
-      EXPO_PUBLIC_REVENUECAT_IOS_API_KEY: publicString('EXPO_PUBLIC_REVENUECAT_IOS_API_KEY'),
-      EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: publicString('EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY'),
-      EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID: publicString('EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID') || 'basic',
     },
     plugins: [
       ...(config.plugins || []),

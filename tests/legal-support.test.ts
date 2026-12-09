@@ -33,7 +33,9 @@ describe('legal pages and support contact', () => {
     expect(privacy).toMatch(/Leo/);
     expect(privacy).toMatch(/Gemini/);
     expect(privacy).toMatch(/AdMob/);
-    expect(privacy).toMatch(/RevenueCat/);
+    expect(privacy).toMatch(/Google Play/);
+    expect(privacy).toMatch(/purchase token/);
+    expect(privacy).not.toMatch(/RevenueCat/);
     expect(privacy).toMatch(/Delete account/);
     expect(privacy).toMatch(/children under 13/i);
     expect(privacy).toContain(SUPPORT_EMAIL);

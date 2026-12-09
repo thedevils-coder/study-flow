@@ -27,8 +27,7 @@ describe('Android Expo configuration', () => {
     expect(plugin).toMatch(/adjustResize/);
   });
 
-  it('does not invent ProGuard keep rules for RevenueCat or Google Mobile Ads', () => {
-    expect(repoKeepRules).not.toMatch(/-keep class com\.revenuecat/);
+  it('does not invent ProGuard keep rules for Google Mobile Ads', () => {
     expect(repoKeepRules).not.toMatch(/-keep class com\.google\.android\.gms\.ads/);
     const adsProvider = readFileSync(path.resolve(__dirname, '../providers/ads-provider.tsx'), 'utf8');
     expect(adsProvider).toMatch(/AdEventType\.CLOSED/);

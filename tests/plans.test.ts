@@ -51,7 +51,7 @@ describe('plan configuration', () => {
     ).toBe(false);
   });
 
-  it('keeps existing Play and RevenueCat product identifiers', () => {
+  it('keeps existing Google Play product identifiers', () => {
     expect(PRODUCT_IDS.proMonthly).toBe('studyflow_pro_monthly');
     expect(PRODUCT_IDS.proYearly).toBe('studyflow_pro_yearly');
     expect(PRODUCT_IDS.basicMonthly).toBe('studyflow_basic_monthly');

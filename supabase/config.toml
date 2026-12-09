@@ -1,0 +1,7 @@
+project_id = "bcrvslngdgtxhnvzntjy"
+
+[functions.play-billing-sync]
+verify_jwt = true
+
+[functions.play-billing-rtdn]
+verify_jwt = false

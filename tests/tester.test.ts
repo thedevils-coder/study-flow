@@ -51,7 +51,13 @@ describe('tester account gating', () => {
     expect(otherUser.plan).toBe('none');
 
     const paid = applyTesterDemoAccess(
-      session({ plan: 'pro', subscriptionStatus: 'active', entitlements: ['pro'] }),
+      session({
+        plan: 'pro',
+        subscriptionStatus: 'active',
+        entitlements: ['pro'],
+        productId: 'studyflow_pro_monthly',
+        expiresAt: '2099-01-01T00:00:00.000Z',
+      }),
       now,
       true,
     );
