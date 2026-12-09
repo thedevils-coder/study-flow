@@ -146,6 +146,22 @@ describe('Google Play Billing Library 8+', () => {
     expect(offerTokenForSubscription({ id: PRODUCT_IDS.proMonthly, subscriptionOffers: [] }, PRODUCT_IDS.proMonthly)).toBeNull();
   });
 
+  it('does not request a purchase without an offer token or blame a missing base plan', () => {
+    expect(subscriptions).not.toMatch(/Create a base plan/);
+    expect(subscriptions).toMatch(/inspectPlayOffers/);
+    expect(subscriptions).toMatch(/missingOfferTokenMessage/);
+    expect(subscriptions).toMatch(/type: 'subs'/);
+    const purchaseFn = subscriptions.slice(
+      subscriptions.indexOf('export async function purchaseProduct'),
+      subscriptions.indexOf('export async function restorePurchases'),
+    );
+    const offerGuard = purchaseFn.indexOf('if (!offerToken)');
+    const request = purchaseFn.indexOf('requestPurchase');
+    expect(offerGuard).toBeGreaterThan(0);
+    expect(request).toBeGreaterThan(offerGuard);
+    expect(purchaseFn.indexOf('Create a base plan')).toBe(-1);
+  });
+
   it('verifies then finishes purchases and restores only Pro SKUs', () => {
     const verifyIndex = subscriptions.indexOf('syncVerifiedPurchase');
     const finishIndex = subscriptions.indexOf('finishIfNeeded');
@@ -218,5 +234,6 @@ describe('in-app billing diagnostics', () => {
     expect(text).toMatch(/com\.prabhjotkaur\.studyflow/);
     expect(text).not.toMatch(/goog_live_secret_key/);
     expect(text).not.toMatch(/appl_other/);
+    expect(text).toMatch(/never includes API keys or offer tokens/);
   });
 });

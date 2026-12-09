@@ -102,7 +102,7 @@ export function valueToSafeBillingText(value: string) {
     .replace(/-----BEGIN[\s\S]+?-----\s*$/gim, '[redacted]')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 180);
+    .slice(0, 280);
 }
 
 function originalPurchaseMessage(error: unknown) {
