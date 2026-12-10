@@ -5,55 +5,52 @@ export const PLAN_IDS = {
   pro: 'pro',
 } as const;
 
+export const DAILY_AI_LIMIT = 20;
+
 export const PLAN_CONFIG = {
   basic: {
     id: PLAN_IDS.basic,
     price: 0,
     monthlyPrice: 0,
     yearlyPrice: 0,
-    aiGenerationsPerDay: 20,
+    aiGenerationsPerDay: DAILY_AI_LIMIT,
     adsEnabled: true,
   },
   pro: {
     id: PLAN_IDS.pro,
-    monthlyPrice: 299,
-    yearlyPrice: 2500,
-    aiGenerationsPerDay: 80,
-    adsEnabled: false,
+    monthlyPrice: 0,
+    yearlyPrice: 0,
+    aiGenerationsPerDay: DAILY_AI_LIMIT,
+    adsEnabled: true,
   },
 } as const;
 
-export const PRO_ONLY_AI_KINDS = ['flashcards', 'quiz', 'schedule'] as const;
+export const PRO_ONLY_AI_KINDS = [] as const;
 
-export function getPlanConfig(tier: SubscriptionTier) {
-  return tier === 'pro' ? PLAN_CONFIG.pro : PLAN_CONFIG.basic;
+export function getPlanConfig(_tier?: SubscriptionTier) {
+  return PLAN_CONFIG.basic;
 }
 
-export function isProUser(tier: SubscriptionTier) {
-  return tier === 'pro';
+export function isProUser(_tier?: SubscriptionTier) {
+  return false;
 }
 
-export function isBasicUser(tier: SubscriptionTier) {
-  return tier === 'basic';
+export function isBasicUser(_tier?: SubscriptionTier) {
+  return true;
 }
 
-export function shouldShowAds(session: UserSession | null | undefined, tier: SubscriptionTier) {
-  return Boolean(session) && getPlanConfig(tier).adsEnabled;
+export function shouldShowAds(session: UserSession | null | undefined, _tier?: SubscriptionTier) {
+  return Boolean(session);
 }
 
-export function getDailyAiLimit(tier: SubscriptionTier) {
-  return getPlanConfig(tier).aiGenerationsPerDay;
+export function getDailyAiLimit(_tier?: SubscriptionTier) {
+  return DAILY_AI_LIMIT;
 }
 
-export function normalizeStoredPlan(plan: string | null | undefined): Plan {
-  const value = String(plan ?? '').trim().toLowerCase();
-  if (value === 'pro') return 'pro';
+export function normalizeStoredPlan(_plan: string | null | undefined): Plan {
   return 'basic';
 }
 
-export function aiLimitReachedMessage(tier: SubscriptionTier) {
-  if (tier === 'pro') {
-    return `You have reached today’s ${PLAN_CONFIG.pro.aiGenerationsPerDay}-generation AI limit. It resets at the next UTC midnight.`;
-  }
-  return `You have reached today’s ${PLAN_CONFIG.basic.aiGenerationsPerDay}-generation limit on Basic. Upgrade to Pro for ${PLAN_CONFIG.pro.aiGenerationsPerDay} generations per day.`;
+export function aiLimitReachedMessage(_tier?: SubscriptionTier) {
+  return `You have reached today’s ${DAILY_AI_LIMIT} AI generations. Try again after the daily reset at UTC midnight.`;
 }

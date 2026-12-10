@@ -13,14 +13,16 @@ import { Screen, TAB_SCREEN_EDGES } from '@/components/Screen';
 import { StatCard } from '@/components/StatCard';
 import { TaskRow } from '@/components/TaskRow';
 import { formatDate, formatDuration, greetingFor, startOfDay } from '@/lib/dates';
-import { displayPlanLabel } from '@/lib/entitlements';
+import { dailyAiLimit } from '@/lib/entitlements';
+import { summarizeDailyUsage } from '@/lib/ai-usage';
 import { useAuth } from '@/providers/auth-provider';
 import { useStudy } from '@/providers/study-provider';
 import { useTheme } from '@/providers/theme-provider';
 
 export default function Home() {
-  const { session, tier } = useAuth();
-  const { tasks, progress, loading, error, refresh, updateTask, deleteTask } = useStudy();
+  const { session } = useAuth();
+  const { tasks, progress, aiActivity, loading, error, refresh, updateTask, deleteTask } = useStudy();
+  const aiUsage = summarizeDailyUsage(aiActivity, dailyAiLimit());
   const { colors } = useTheme();
   const today = startOfDay(new Date());
   const tomorrow = new Date(today);
@@ -59,7 +61,7 @@ export default function Home() {
           value={`${progress.currentStreak}`}
           hint={`Longest ${progress.longestStreak}`}
         />
-        <StatCard label="Plan" value={displayPlanLabel(tier)} />
+        <StatCard label="AI today" value={`${aiUsage.remaining}/${aiUsage.limit}`} hint="remaining" />
       </View>
 
       <Text style={[styles.section, { color: colors.text }]}>Quick actions</Text>

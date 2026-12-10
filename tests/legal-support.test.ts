@@ -34,7 +34,7 @@ describe('legal pages and support contact', () => {
     expect(privacy).toMatch(/Gemini/);
     expect(privacy).toMatch(/AdMob/);
     expect(privacy).toMatch(/Google Play/);
-    expect(privacy).toMatch(/purchase token/);
+    expect(privacy).not.toMatch(/purchase token/);
     expect(privacy).not.toMatch(/RevenueCat/);
     expect(privacy).toMatch(/Delete account/);
     expect(privacy).toMatch(/children under 13/i);
@@ -43,10 +43,11 @@ describe('legal pages and support contact', () => {
     expect(privacy).not.toMatch(/end-to-end encrypted/i);
   });
 
-  it('covers Leo accuracy, subscriptions, and support in Terms', () => {
+  it('covers Leo accuracy, the free ads-supported app, and support in Terms', () => {
     const terms = TERMS_SECTIONS.map((section) => `${section.heading} ${section.body}`).join('\n');
     expect(terms).toMatch(/incomplete, outdated, or wrong/);
-    expect(terms).toMatch(/Google Play/);
+    expect(terms).toMatch(/20 successful AI generations/);
+    expect(terms).toMatch(/does not sell in-app subscriptions/);
     expect(terms).toMatch(/responsible for checking important answers/);
     expect(terms).toContain(SUPPORT_EMAIL);
   });

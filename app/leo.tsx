@@ -30,11 +30,13 @@ import { BRAND } from '@/constants/brand';
 import { classifyRequest } from '@/lib/ai-router';
 import { canSendLeoMessage, conversationForRetry, newMessageId } from '@/lib/ai-retry';
 import type { AiAttachment, ChatMessage, DetailLevel } from '@/lib/ai-types';
-import { AccessError, ConfigurationError } from '@/lib/errors';
+import { ConfigurationError } from '@/lib/errors';
 import { isAbortLikeError, userLeoError } from '@/lib/ai-errors';
 import { androidKeyboardAvoidanceInset } from '@/lib/keyboard-inset';
 import { shouldApplyLeoResult } from '@/lib/leo-isolation';
-import { canUseKind } from '@/lib/entitlements';
+import { dailyAiLimit } from '@/lib/entitlements';
+import { formatDailyAiRemaining, summarizeDailyUsage } from '@/lib/ai-usage';
+import { useAdsPause } from '@/providers/ads-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useStudy } from '@/providers/study-provider';
 import { useTheme } from '@/providers/theme-provider';
@@ -58,8 +60,9 @@ function kindFromMime(mime: string, name: string): AiAttachment['kind'] {
 }
 
 export default function Leo() {
-  const { session, tier } = useAuth();
-  const { tasks, goals, progress, reloadAi } = useStudy();
+  const { session } = useAuth();
+  const { tasks, goals, progress, aiActivity, reloadAi } = useStudy();
+  const aiUsage = summarizeDailyUsage(aiActivity, dailyAiLimit());
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<ChatMessage>>(null);
@@ -74,6 +77,7 @@ export default function Leo() {
   const lastAttachments = useRef<AiAttachment[]>([]);
   const [conversationId, setConversationId] = useState(newMessageId());
   const [busy, setBusy] = useState(false);
+  useAdsPause('leo', busy || keyboardVisible);
   const [statusLabel, setStatusLabel] = useState('');
   const ownerRef = useRef<string | null>(session?.id ?? null);
   const saveReady = useRef(false);
@@ -245,9 +249,12 @@ export default function Leo() {
       const trimmed = text.trim();
       if (!canSendLeoMessage({ prompt: trimmed, busy, sending: sendingRef.current })) return;
       sendingRef.current = true;
-      if (!canUseKind(tier, 'leo')) {
+      if (aiUsage.remaining <= 0) {
         sendingRef.current = false;
-        router.push('/subscription');
+        Alert.alert(
+          'Daily AI limit reached',
+          `You have reached today’s ${dailyAiLimit()} AI generations. Try again after the daily reset at UTC midnight.`,
+        );
         return;
       }
 
@@ -341,12 +348,7 @@ export default function Leo() {
         if (!shouldApplyLeoResult(requestUserId, ownerRef.current)) return;
         if (isAbortLikeError(error) && abortRef.current !== controller) return;
         const message = userLeoError(error);
-        if (error instanceof AccessError) {
-          Alert.alert('Leo', message, [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'View plans', onPress: () => router.push('/subscription') },
-          ]);
-        } else if (error instanceof ConfigurationError) {
+        if (error instanceof ConfigurationError) {
           Alert.alert('Leo is not configured', message);
         }
         setMessages((current) =>
@@ -364,7 +366,7 @@ export default function Leo() {
         setStatusLabel('');
       }
     },
-    [attachments, busy, conversationId, detailLevel, messages, reloadAi, scrollToEnd, scrollToEndIfPinned, session, studyContext, tier],
+    [aiUsage.remaining, attachments, busy, conversationId, detailLevel, messages, reloadAi, scrollToEnd, scrollToEndIfPinned, session, studyContext],
   );
 
   const retryLast = () => {
@@ -388,7 +390,7 @@ export default function Leo() {
           </Pressable>
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text style={[styles.title, { color: colors.text }]}>{BRAND.assistant}</Text>
-            <Text style={{ color: colors.mutedText, fontSize: 12 }}>Study assistant</Text>
+            <Text style={{ color: colors.mutedText, fontSize: 12 }}>{formatDailyAiRemaining(aiUsage.remaining, aiUsage.limit)}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Start a new conversation" onPress={resetConversation} style={styles.iconBtn}>
             <Ionicons name="create-outline" size={20} color={colors.text} />

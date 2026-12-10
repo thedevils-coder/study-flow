@@ -17,17 +17,16 @@ These are account actions, not application-code gaps.
 | IMAGE_API_KEY | Edge Function secret (optional) | Image generation. Falls back to `AI_API_KEY` |
 | IMAGE_API_URL | Edge Function secret (optional) | Defaults to OpenAI images API |
 | IMAGE_MODEL | Edge Function secret (optional) | Default `dall-e-3` |
-| Google Play Billing Library 8.0.0+ | `expo-iap` 6.7.2 | Play Console requires Billing Library ≥ 8.0.0. This SDK pulls OpenIAP Google 4.4.1 → `com.android.billingclient:billing:9.1.0`. Do not add a Gradle `force` override. |
-| Google Play Developer API service account | Edge Function secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | JSON for a Play Console service account with View financial data / Manage orders and subscriptions. Never `EXPO_PUBLIC_`. |
-| Google Play package name | Edge Function secret `GOOGLE_PLAY_PACKAGE_NAME` | `com.prabhjotkaur.studyflow` |
-| Play Real-time developer notifications | Edge Function secrets `GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT` and `GOOGLE_PLAY_RTDN_AUDIENCE` | Deploy `play-billing-rtdn --no-verify-jwt`. Pub/Sub cannot send a custom static bearer secret. Use authenticated push with Google's OIDC JWT. |
-| Google Play app + subscriptions | Play Console | Required before production IAP works. Basic is free; Pro is ₹299/month or ₹2,500/year. Products `studyflow_pro_monthly` and `studyflow_pro_yearly` need active base plans. Use a license tester and install from the Play testing track. |
+| Google Play Billing leftovers | Unused | The Android app no longer sells subscriptions and no longer ships `expo-iap`. Leave Play Console products, Edge Function secrets, and billing tables in place. Do not delete them from this change. |
+| Google Play Developer API service account | Edge Function secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Leftover unused secret. Never `EXPO_PUBLIC_`. Do not delete it from this change. |
+| Google Play package name | Edge Function secret `GOOGLE_PLAY_PACKAGE_NAME` | `com.prabhjotkaur.studyflow`. Leftover unused secret. |
+| Play Real-time developer notifications | Edge Function secrets `GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT` and `GOOGLE_PLAY_RTDN_AUDIENCE` | Leftover unused RTDN wiring. Do not delete from this change. |
 | AdMob Android App ID | EAS production env `EXPO_PUBLIC_ADMOB_ANDROID_APP_ID` | Production only. Development, preview, and local (`TEST_ADS`) use Google demo App ID `ca-app-pub-3940256099942544~3347511713`. |
 | AdMob iOS App ID | EAS production env `EXPO_PUBLIC_ADMOB_IOS_APP_ID` | Optional unless shipping iOS. |
 | AdMob Android banner / interstitial unit IDs | EAS production env `EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID` and `EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID` | Study Flow does not use native ads. Production builds fail if these are missing or set to Google demo IDs. `TEST_ADS` builds always use Google demo banner `ca-app-pub-3940256099942544/9214589741` and interstitial `ca-app-pub-3940256099942544/1033173712`. |
 | AdMob iOS banner / interstitial unit IDs | EAS production env `EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID` and `EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID` | Optional unless shipping iOS. Not required for an Android production AAB. |
 | Resend | Supabase Auth email | Domain `auth.getstudyflow.in` |
-| PayPal / Razorpay | Not for Play digital IAP | Modular stubs only |
+| PayPal / Razorpay | Unused | Not used. The app does not sell in-app subscriptions. |
 | EAS Update | Production profile only | Preview/development use the embedded bundle. Publish with `eas update --channel production` when you want OTA. |
 | Tester / Demo account | Not shown in the public app or website | Existing Supabase tester data is left in place. |
 

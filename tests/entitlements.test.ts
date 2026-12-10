@@ -21,61 +21,37 @@ const session = (overrides: Partial<UserSession> = {}): UserSession => ({
   ...overrides,
 });
 
-describe('subscription entitlements', () => {
-  it('maps legacy monthly and trial rows to basic', () => {
+describe('free-app entitlements', () => {
+  it('maps every stored plan name to the free experience', () => {
     expect(normalizePlan('monthly')).toBe('basic');
     expect(normalizePlan('trial')).toBe('basic');
-    expect(normalizePlan('none')).toBe('basic');
+    expect(normalizePlan('pro')).toBe('basic');
   });
 
-  it('treats signed-in users without Pro as Basic', () => {
+  it('does not treat a verified Play product as a privileged tier', () => {
     expect(getTier(session())).toBe('basic');
-    expect(
-      getTier(session({ plan: 'basic', subscriptionStatus: 'active', entitlements: ['basic'] })),
-    ).toBe('basic');
-  });
-
-  it('does not treat a pro entitlement string as Pro without a paid Play product', () => {
-    expect(
-      getTier(session({ plan: 'pro', subscriptionStatus: 'active', entitlements: ['pro'] })),
-    ).toBe('basic');
-  });
-
-  it('treats a verified paid Play product as Pro even when the entitlement is named basic', () => {
     expect(
       getTier(
         session({
-          plan: 'basic',
+          plan: 'pro',
           subscriptionStatus: 'active',
-          entitlements: ['basic'],
+          entitlements: ['pro'],
           productId: 'studyflow_pro_monthly',
           expiresAt: '2099-01-01T00:00:00.000Z',
         }),
       ),
-    ).toBe('pro');
-  });
-
-  it('does not keep trial as a user-facing plan', () => {
-    expect(
-      getTier(
-        session({
-          plan: 'trial' as unknown as UserSession['plan'],
-          subscriptionStatus: 'active',
-          trialEndsAt: '2099-01-01T00:00:00.000Z',
-          entitlements: ['basic'],
-        }),
-      ),
     ).toBe('basic');
+    expect(hasProAccess('pro')).toBe(false);
+    expect(hasBasicAccess('basic')).toBe(true);
   });
 
-  it('lets Basic use Leo while keeping Schedule Maker and quiz tools on Pro', () => {
+  it('lets every signed-in experience use Leo, Schedule Maker, and quiz tools', () => {
     expect(canUseKind('basic', 'notes')).toBe(true);
     expect(canUseKind('basic', 'leo')).toBe(true);
-    expect(canUseKind('basic', 'schedule')).toBe(false);
+    expect(canUseKind('basic', 'schedule')).toBe(true);
+    expect(canUseKind('basic', 'flashcards')).toBe(true);
     expect(canUseKind('pro', 'schedule')).toBe(true);
-    expect(hasBasicAccess('basic')).toBe(true);
-    expect(hasProAccess('basic')).toBe(false);
-    expect(dailyAiLimit('pro')).toBe(80);
+    expect(dailyAiLimit('pro')).toBe(20);
     expect(dailyAiLimit('basic')).toBe(20);
   });
 });

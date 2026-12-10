@@ -16,9 +16,10 @@ import {
 import { EmptyState } from '@/components/EmptyState';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Screen } from '@/components/Screen';
-import { AccessError, ConfigurationError, userFacingError } from '@/lib/errors';
-import { summarizeDailyUsage } from '@/lib/ai-usage';
-import { canUseKind, dailyAiLimit, displayPlanLabel, hasProAccess } from '@/lib/entitlements';
+import { ConfigurationError, userFacingError } from '@/lib/errors';
+import { formatDailyAiRemaining, summarizeDailyUsage } from '@/lib/ai-usage';
+import { dailyAiLimit } from '@/lib/entitlements';
+import { useAdsPause } from '@/providers/ads-provider';
 import { formatRelativeTime, kindLabel } from '@/lib/dates';
 import { useAuth } from '@/providers/auth-provider';
 import { useStudy } from '@/providers/study-provider';
@@ -88,28 +89,30 @@ const kindIcon = (kind: string): keyof typeof Ionicons.glyphMap => {
 };
 
 export default function AiMeter() {
-  const { session, tier } = useAuth();
+  const { session } = useAuth();
   const { aiActivity, reloadAi } = useStudy();
   const { colors, theme } = useTheme();
   const [prompt, setPrompt] = useState('');
   const [kind, setKind] = useState<AiKind>('notes');
   const [loading, setLoading] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
-  const limit = dailyAiLimit(tier);
+  const limit = dailyAiLimit();
   const [usage, setUsage] = useState(() => summarizeDailyUsage(aiActivity, limit));
+  useAdsPause('ai-meter', loading || editing);
 
   const visibleSuggestions = showAllSuggestions ? suggestions : suggestions.slice(0, 4);
   const recent = useMemo(() => aiActivity.slice(0, 3), [aiActivity]);
 
   useEffect(() => {
-    const fallback = summarizeDailyUsage(aiActivity, dailyAiLimit(tier));
+    const fallback = summarizeDailyUsage(aiActivity, dailyAiLimit());
     setUsage(fallback);
     if (!session) return;
     void aiService
-      .usageToday(session.id, dailyAiLimit(tier))
+      .usageToday(session.id, dailyAiLimit())
       .then(setUsage)
       .catch(() => setUsage(fallback));
-  }, [aiActivity, session, tier]);
+  }, [aiActivity, session]);
 
   const generate = async (nextKind: AiKind, nextPrompt: string) => {
     if (!session) return;
@@ -118,8 +121,8 @@ export default function AiMeter() {
       Alert.alert('AI Meter', 'Enter a prompt first.');
       return;
     }
-    if (!canUseKind(tier, nextKind)) {
-      router.push('/subscription');
+    if (usage.remaining <= 0) {
+      Alert.alert('Daily AI limit reached', `You have reached today’s ${limit} AI generations. Try again after the daily reset at UTC midnight.`);
       return;
     }
     setLoading(true);
@@ -128,12 +131,7 @@ export default function AiMeter() {
       await reloadAi();
       router.push(`/ai-result/${result.id}`);
     } catch (error) {
-      if (error instanceof AccessError) {
-        Alert.alert('Upgrade required', error.message, [
-          { text: 'Not now', style: 'cancel' },
-          { text: 'View plans', onPress: () => router.push('/subscription') },
-        ]);
-      } else if (error instanceof ConfigurationError) {
+      if (error instanceof ConfigurationError) {
         Alert.alert('AI is not configured', error.message);
       } else {
         Alert.alert('AI Meter', userFacingError(error, 'Unable to generate that right now.'));
@@ -193,10 +191,10 @@ export default function AiMeter() {
       <View style={[styles.usageCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.usageTop}>
           <Text style={[styles.usageTitle, { color: colors.text }]}>Today’s AI usage</Text>
-          <Text style={[styles.usagePlan, { color: colors.accent }]}>{displayPlanLabel(tier)}</Text>
+          <Text style={[styles.usagePlan, { color: colors.accent }]}>{formatDailyAiRemaining(usage.remaining, usage.limit || limit)}</Text>
         </View>
         <Text style={{ color: colors.secondaryText, marginBottom: 8 }}>
-          {usage.used} of {usage.limit || 0} used · {usage.remaining} remaining
+          {usage.used} of {usage.limit || 0} used · {formatDailyAiRemaining(usage.remaining, usage.limit || limit)}
         </Text>
         <ProgressBar value={usage.limit ? (usage.used / usage.limit) * 100 : 0} />
         <Text style={{ color: colors.mutedText, marginTop: 8, fontSize: 12, lineHeight: 18 }}>
@@ -215,6 +213,8 @@ export default function AiMeter() {
             style={styles.input}
             editable={!loading}
             returnKeyType="go"
+            onFocus={() => setEditing(true)}
+            onBlur={() => setEditing(false)}
             onSubmitEditing={() => void generate(kind, prompt)}
           />
           <Pressable
@@ -342,23 +342,14 @@ export default function AiMeter() {
         </View>
       )}
 
-      {!hasProAccess(tier) ? (
+      {usage.remaining <= 0 ? (
         <View style={styles.pro}>
-          <Image source={require('../assets/images/leo-robot.png')} style={styles.proRobot} />
           <View style={{ flex: 1 }}>
-            <View style={styles.proKickerRow}>
-              <Ionicons name="star" size={12} color="#F5C518" />
-              <Text style={styles.proKicker}>PRO</Text>
-            </View>
-            <Text style={styles.proTitle}>Unlock the full power of AI Meter</Text>
+            <Text style={styles.proTitle}>Daily AI limit reached</Text>
             <Text style={styles.proCopy}>
-              Get unlimited generations, longer content and advanced study tools.
+              You have used all {limit} generations for today. Try again after the daily reset at UTC midnight.
             </Text>
           </View>
-          <Pressable onPress={() => router.push('/subscription')} style={styles.proButton}>
-            <Text style={styles.proButtonText}>Upgrade to Pro</Text>
-            <Ionicons name="chevron-forward" size={14} color="#5932E8" />
-          </Pressable>
         </View>
       ) : null}
     </Screen>

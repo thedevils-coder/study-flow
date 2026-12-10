@@ -7,7 +7,7 @@ import { errorFromAiFailure, isAbortLikeError, isRetryableAiError, RetryableAiEr
 import { logAppEvent } from '@/lib/diagnostics';
 import { formatGeminiProviderError } from '@/lib/ai-provider';
 import { parseFunctionsInvokeFailure } from '@/lib/functions-error';
-import { canUseKind, dailyAiLimit, getTier } from '@/lib/entitlements';
+import { dailyAiLimit } from '@/lib/entitlements';
 import { sanitizeSources } from '@/lib/ai-sources';
 import { applySseEvents, parseSseBuffer } from '@/lib/ai-sse';
 import { startOfUtcDay } from '@/lib/ai-usage';
@@ -296,15 +296,6 @@ export const aiService = {
     if (!prompt) throw new Error('Enter a prompt first.');
     if (!isSupabaseConfigured) throw new ConfigurationError('Supabase is not configured.');
 
-    const tier = getTier(input.session);
-    if (!canUseKind(tier, input.kind)) {
-      throw new AccessError(
-        input.kind === 'schedule' || input.kind === 'flashcards' || input.kind === 'quiz'
-          ? 'This tool is included with Study Flow Pro.'
-          : 'Sign in to use AI Meter on the free Basic plan.',
-      );
-    }
-
     return await runWithProviderRetry(async () => {
       const { data, error } = await getSupabase().functions.invoke('ai-generate', {
         body: {
@@ -354,11 +345,6 @@ export const aiService = {
     const prompt = input.prompt.trim();
     if (!prompt) throw new Error('Enter a prompt first.');
     if (!isSupabaseConfigured) throw new ConfigurationError('Supabase is not configured.');
-
-    const tier = getTier(input.session);
-    if (!canUseKind(tier, 'leo')) {
-      throw new AccessError('Sign in to use Leo on the free Basic plan.');
-    }
 
     const packed = packConversation(input.history, prompt);
     const supabase = getSupabase();

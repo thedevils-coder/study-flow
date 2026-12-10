@@ -81,7 +81,6 @@ export default function Settings() {
       <Text style={[styles.section, { color: colors.secondaryText }]}>Account</Text>
       <Card padded={false}>
         <View style={{ paddingHorizontal: 16 }}>
-          <ListRow icon="card-outline" label="Subscription" onPress={() => router.push('/subscription')} />
           <ListRow icon="people-outline" label="Invite friends" onPress={() => void inviteFriends()} />
           <ListRow icon="lock-closed-outline" label="Privacy Policy" onPress={() => router.push({ pathname: '/legal', params: { doc: 'privacy' } })} />
           <ListRow icon="document-text-outline" label="Terms & Conditions" onPress={() => router.push({ pathname: '/legal', params: { doc: 'terms' } })} />

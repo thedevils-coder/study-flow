@@ -31,12 +31,12 @@ const session = (overrides: Partial<UserSession> = {}): UserSession => ({
 });
 
 describe('ad eligibility', () => {
-  it('shows ads only to signed-in Basic users', () => {
+  it('shows ads to every signed-in user, including former Pro accounts', () => {
     expect(shouldShowAds(null, 'basic')).toBe(false);
     expect(shouldShowAds(session(), 'basic')).toBe(true);
     expect(
       shouldShowAds(session({ plan: 'pro', subscriptionStatus: 'active', entitlements: ['pro'] }), 'pro'),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it('keeps official Google demo IDs as TEST_ADS defaults for banners and interstitials', () => {
@@ -46,8 +46,8 @@ describe('ad eligibility', () => {
     expect(GOOGLE_TEST_AD_IDS.androidBanner).not.toBe(GOOGLE_TEST_AD_IDS.androidInterstitial);
   });
 
-  it('enforces a 3-minute interstitial cooldown and event-key dedupe', () => {
-    expect(AD_INTERSTITIAL_COOLDOWN_MS).toBe(180_000);
+  it('enforces a 2-minute interstitial cooldown and event-key dedupe', () => {
+    expect(AD_INTERSTITIAL_COOLDOWN_MS).toBe(120_000);
     const seen = new Set<string>(['task-complete:1']);
     expect(
       canShowInterstitial({
@@ -172,7 +172,6 @@ describe('ad eligibility', () => {
       'app/goals.tsx',
       'app/ai-history.tsx',
       'app/focus-history.tsx',
-      'app/subscription.tsx',
       'app/ai-meter.tsx',
       'app/schedule-maker.tsx',
       'app/achievements.tsx',
@@ -195,5 +194,23 @@ describe('ad eligibility', () => {
     expect(appConfig).toMatch(/assertProductionPublicConfig/);
     expect(appConfig).toMatch(/testAdsConfig/);
     expect(appConfig).toMatch(/productionAdsConfig/);
+    expect(appConfig).toMatch(/EXPO_PUBLIC_ADMOB_ANDROID_APP_ID/);
+    expect(appConfig).toMatch(/EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID/);
+    expect(appConfig).toMatch(/EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID/);
+  });
+
+  it('shows navigation interstitials globally without blocking or duplicating ads', () => {
+    const layout = readFileSync(path.resolve(__dirname, '../app/_layout.tsx'), 'utf8');
+    const provider = readFileSync(path.resolve(__dirname, '../providers/ads-provider.tsx'), 'utf8');
+    const study = readFileSync(path.resolve(__dirname, '../providers/study-provider.tsx'), 'utf8');
+    const focus = readFileSync(path.resolve(__dirname, '../app/(tabs)/focus.tsx'), 'utf8');
+    expect(layout).toMatch(/NavigationInterstitialBridge/);
+    expect(provider).toMatch(/maybeShowNavigationInterstitial/);
+    expect(provider).toMatch(/showingRef/);
+    expect(provider).toMatch(/AD_INTERSTITIAL_COOLDOWN_MS/);
+    expect(provider).toMatch(/AppState/);
+    expect(study).not.toMatch(/maybeShowInterstitial/);
+    expect(focus).toMatch(/showBanner=\{!state\.running\}/);
+    expect(focus).toMatch(/useAdsPause\('focus-session'/);
   });
 });

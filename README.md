@@ -2,7 +2,7 @@
 
 **BUILT FOR DREAMERS. MADE FOR ACHIEVERS.**
 
-Study Flow is an Android-first student productivity app: tasks, planner, Focus, Progress, goals, achievements, Leo, AI Meter, and subscriptions.
+Study Flow is an Android-first student productivity app: tasks, planner, Focus, Progress, goals, achievements, Leo, AI Meter, and ads. The app is free. Every signed-in user has 20 successful AI generations per UTC day.
 
 Official website: [https://getstudyflow.in](https://getstudyflow.in)
 
@@ -28,7 +28,7 @@ Development does not require Android Studio or a local Android SDK. Use Expo + E
 - `app/` — Expo Router screens (tabs: Home, Plan, Focus, Progress, Profile)
 - `components/` — shared UI
 - `providers/` — auth, study data, theme
-- `services/` — auth, tasks, focus, goals, AI, subscriptions, notifications
+- `services/` — auth, tasks, focus, goals, AI, notifications
 - `lib/` — entitlements, streak, progress, validation
 - `supabase/migrations/` — PostgreSQL + RLS
 - `supabase/functions/` — `ai-generate`, `delete-account`, `play-billing-sync`, `play-billing-rtdn`, `admin-stats`
@@ -45,15 +45,13 @@ Do not paste secrets into the app, git, or chat. Configure them in the provider 
    - Enable Email and Google providers
    - Google redirect: the Supabase callback URL, not an arbitrary extra URL
    - App return scheme: `studyflow://`
-   - Edge Function secrets: `SUPABASE_SERVICE_ROLE_KEY`, `AI_API_KEY`, optional `AI_API_URL` / `AI_MODEL`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT`, `GOOGLE_PLAY_RTDN_AUDIENCE`
-   - Deploy: `ai-generate`, `delete-account`, `admin-stats`, `play-billing-sync`, `play-billing-rtdn` (`--no-verify-jwt` for RTDN; the function verifies Google Pub/Sub OIDC itself)
+   - Edge Function secrets: `SUPABASE_SERVICE_ROLE_KEY`, `AI_API_KEY`, optional `AI_API_URL` / `AI_MODEL`
+   - Deploy: `ai-generate`, `delete-account`, `admin-stats`
+   - Play Billing Edge Functions and secrets remain in the project as unused leftovers. Do not delete them from this change. The Android app no longer sells subscriptions.
 
-2. **Google Play Billing**
-   - Package: `com.prabhjotkaur.studyflow`
-   - Products: `studyflow_pro_monthly`, `studyflow_pro_yearly` (Basic is free; those SKUs stay listed only for restore)
-   - Server verifies purchase tokens with the Google Play Developer API. Service-account JSON stays on the Edge Function. Never add it to Expo public env vars or the app.
-   - Production Android products require a Play Console app for `com.prabhjotkaur.studyflow`. Missing Play Console setup is not an app-code bug.
-   - Digital subscriptions must use Google Play Billing. PayPal and Razorpay are modular and disabled for in-app digital subscriptions.
+2. **Google AdMob**
+   - Keep the existing production App ID and banner/interstitial unit IDs. Preview/development use Google test IDs.
+   - Do not change the AdMob publisher account, payment profile, or payout settings.
 
 3. **Resend**
    - Auth email from `auth.getstudyflow.in`
@@ -63,7 +61,7 @@ Until those values exist, the app shows configuration states instead of fake suc
 
 ## Tester account
 
-The public app and website do not show a tester login, tester badge, or tester subscription. The existing Supabase tester user is left in place and is not used as a customer-facing entry point.
+The public app and website do not show a tester login or tester badge. The existing Supabase tester user is left in place and is not used as a customer-facing entry point.
 
 ## EAS profiles
 

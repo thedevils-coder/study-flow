@@ -1,5 +1,4 @@
 import { addDays } from '@/lib/dates';
-import { getTier, hasProAccess } from '@/lib/entitlements';
 import type { UserSession } from '@/types';
 
 export const TESTER_EMAIL = 'tester@getstudyflow.in';
@@ -50,7 +49,6 @@ export function applyTesterDemoAccess(
   configuredEmail?: string | null,
 ): UserSession {
   if (!enabled || !isTesterEmail(session.email, configuredEmail)) return session;
-  if (hasProAccess(getTier(session))) return session;
   return { ...session, ...testerDemoSnapshot(now) };
 }
 
@@ -59,7 +57,7 @@ export const TESTER_COPY = {
   button: 'Tester / Demo Account',
   home: 'This is the Study Flow tester profile with sample study data. Reset it anytime from Settings.',
   subscription:
-    'Tester / Demo trial access is for navigating the app. Google Play purchases are not faked and still require Play products plus server verification.',
+    'Tester / Demo access is for navigating the app with sample study data. Every account, including this one, has the same 20 AI generations per UTC day.',
   ai: 'Sample AI Meter history is loaded. Live Leo / AI replies still use the real Edge Function. If that service is not configured, you will see a labeled message instead of a crash.',
   missingPassword:
     'Set EXPO_PUBLIC_TESTER_PASSWORD for this preview/development build, then create the tester user in Supabase Auth (email confirmation off, or confirm once).',

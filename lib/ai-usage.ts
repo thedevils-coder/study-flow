@@ -11,6 +11,10 @@ export function remainingAllowance(used: number, limit: number) {
   return Math.max(0, limit - Math.max(0, used));
 }
 
+export function formatDailyAiRemaining(remaining: number, limit: number) {
+  return `${remaining}/${limit} remaining today`;
+}
+
 export function startOfUtcDay(now = new Date()) {
   const start = new Date(now);
   start.setUTCHours(0, 0, 0, 0);

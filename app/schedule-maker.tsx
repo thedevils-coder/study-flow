@@ -7,8 +7,8 @@ import { Card } from '@/components/Card';
 import { Input } from '@/components/Input';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { AccessError, ConfigurationError, userFacingError } from '@/lib/errors';
-import { canUseKind } from '@/lib/entitlements';
+import { ConfigurationError, userFacingError } from '@/lib/errors';
+import { useAdsPause } from '@/providers/ads-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useStudy } from '@/providers/study-provider';
 import { useTheme } from '@/providers/theme-provider';
@@ -16,7 +16,7 @@ import { aiService } from '@/services/ai';
 import type { ProposedTask, ScheduleDraft } from '@/types';
 
 export default function ScheduleMaker() {
-  const { session, tier } = useAuth();
+  const { session } = useAuth();
   const { createTask, reloadAi } = useStudy();
   const { colors } = useTheme();
   const [subjects, setSubjects] = useState('');
@@ -27,13 +27,10 @@ export default function ScheduleMaker() {
   const [selected, setSelected] = useState<Record<number, boolean>>({});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  useAdsPause('schedule-maker', loading || saving);
 
   const generate = async () => {
     if (!session) return;
-    if (!canUseKind(tier, 'schedule')) {
-      router.push('/subscription');
-      return;
-    }
     const prompt = [
       `Create a realistic study schedule.`,
       subjects && `Subjects/tasks: ${subjects}`,
@@ -53,12 +50,7 @@ export default function ScheduleMaker() {
       setSelected(Object.fromEntries(parsed.tasks.map((_, index) => [index, true])));
       await reloadAi();
     } catch (error) {
-      if (error instanceof AccessError) {
-        Alert.alert('AI Schedule Maker', error.message, [
-          { text: 'Not now', style: 'cancel' },
-          { text: 'View plans', onPress: () => router.push('/subscription') },
-        ]);
-      } else if (error instanceof ConfigurationError) {
+      if (error instanceof ConfigurationError) {
         Alert.alert('AI is not configured', error.message);
       } else {
         Alert.alert('Schedule Maker', userFacingError(error, 'Unable to generate a schedule.'));
