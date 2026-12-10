@@ -5,8 +5,8 @@ export type LegalSection = {
   body: string;
 };
 
-export const PRIVACY_LAST_UPDATED = '5 December 2026';
-export const TERMS_LAST_UPDATED = '4 December 2026';
+export const PRIVACY_LAST_UPDATED = '10 December 2026';
+export const TERMS_LAST_UPDATED = '10 December 2026';
 
 export const PRIVACY_SECTIONS: LegalSection[] = [
   {
@@ -35,27 +35,23 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   },
   {
     heading: 'Google AdMob advertising',
-    body: 'The free Basic plan shows Google AdMob banner ads and occasional interstitial ads. Google’s advertising SDK may collect device and advertising identifiers, approximate location, and interaction data according to Google’s own policies so it can serve and measure ads. Study Flow Pro removes those in-app ads. Study Flow does not use native ads. We do not sell your study notes or Leo chats to advertisers.',
-  },
-  {
-    heading: 'Subscriptions and Google Play Billing',
-    body: 'Pro is sold as an auto-renewing Google Play subscription. Google Play Billing processes the payment. After you buy or restore, Study Flow sends the Google Play purchase token to our server, which checks it with the Google Play Developer API before unlocking Pro or hiding ads. Google receives the subscription and the app-account identifier needed to restore purchases on this device. Study Flow does not see your full card number.',
+    body: 'Study Flow is free and shows Google AdMob banner ads and occasional interstitial ads. Google’s advertising SDK may collect device and advertising identifiers, approximate location, and interaction data according to Google’s own policies so it can serve and measure ads. Study Flow does not use native ads. We do not sell your study notes or Leo chats to advertisers.',
   },
   {
     heading: 'What we collect and why',
-    body: 'We collect account details so you can sign in. We collect study data because that is the product — a planner, timer, and progress record. We collect Leo and AI Meter prompts so the assistant can answer and so your history can be shown again. We collect subscription state so Pro can be unlocked. Advertising identifiers are collected by AdMob on the Basic plan as described above. If you email support, we receive whatever you write in that message.',
+    body: 'We collect account details so you can sign in. We collect study data because that is the product — a planner, timer, and progress record. We collect Leo and AI Meter prompts so the assistant can answer and so your history can be shown again. Advertising identifiers are collected by AdMob as described above. If you email support, we receive whatever you write in that message.',
   },
   {
     heading: 'How information is processed and shared',
-    body: 'Study Flow shares information with the service providers that make the app run: Supabase (auth, database, storage, and edge functions), Google Gemini and/or OpenAI (Leo and AI Meter), Google AdMob (ads on Basic), Google Play (Pro subscriptions), and Resend via Supabase Auth (authentication email). Those providers process data on our behalf to provide their service. We do not sell your personal study content. We may disclose information if required to meet a lawful request we actually receive.',
+    body: 'Study Flow shares information with the service providers that make the app run: Supabase (auth, database, storage, and edge functions), Google Gemini and/or OpenAI (Leo and AI Meter), Google AdMob (ads), Google Play (app distribution), and Resend via Supabase Auth (authentication email). Those providers process data on our behalf to provide their service. We do not sell your personal study content. We may disclose information if required to meet a lawful request we actually receive.',
   },
   {
     heading: 'Retention and account deletion',
-    body: 'Your study data stays in your account while the account exists. You can delete the account in Profile → Settings → Delete account. That request removes user-owned rows Study Flow stores (including tasks, goals, focus sessions, settings, achievements, AI generations, and subscription records in our database), your profile, and the authentication identity through the delete-account function. Generated files in storage are removed with that account data where the function can reach them. Deletion is not instant across every third-party backup or advertising log we do not control. If you cannot open the app, email support from the same address as the account and ask us to help.',
+    body: 'Your study data stays in your account while the account exists. You can delete the account in Profile → Settings → Delete account. That request removes user-owned rows Study Flow stores (including tasks, goals, focus sessions, settings, achievements, AI generations, and any leftover billing records in our database), your profile, and the authentication identity through the delete-account function. Generated files in storage are removed with that account data where the function can reach them. Deletion is not instant across every third-party backup or advertising log we do not control. If you cannot open the app, email support from the same address as the account and ask us to help.',
   },
   {
     heading: 'Your privacy controls',
-    body: 'You can update your profile photo, change reminder preferences, sign out, restore or cancel Pro in Google Play, and delete your account. You can stop using Leo or AI Meter at any time; unused daily generations simply are not created. You can contact us to ask what is in your account or to request deletion if the in-app control is unavailable.',
+    body: 'You can update your profile photo, change reminder preferences, sign out, and delete your account. You can stop using Leo or AI Meter at any time; unused daily generations simply are not created. You can contact us to ask what is in your account or to request deletion if the in-app control is unavailable.',
   },
   {
     heading: 'Security',
@@ -101,12 +97,12 @@ export const TERMS_SECTIONS: LegalSection[] = [
     body: 'Leo and AI Meter generate suggestions, explanations, quizzes, notes, diagrams, and documents from your prompts and files. That output can be incomplete, outdated, or wrong. It is not professional, medical, or academic advice. You remain responsible for checking important answers and for how you use them in coursework or exams.',
   },
   {
-    heading: 'Subscriptions, payments, and Pro',
-    body: 'Basic is free and includes ads and a daily AI generation limit. Pro is an auto-renewing subscription sold through Google Play (monthly or yearly). Prices shown in marketing are examples; the price Google Play shows at purchase is the price you pay. Play handles charging, renewal, taxes, and cancellation. Cancel or change Pro in Google Play. Restoring purchases uses the Google account on this device. Study Flow does not take card payments inside the app for digital Pro access.',
+    heading: 'Free app, ads, and AI usage',
+    body: 'Study Flow is free to use. Signed-in users see ads and have 20 successful AI generations per UTC calendar day across Leo and AI Meter. The limit is enforced on the server and does not reset if you reinstall the app, clear local storage, or sign out. Failed AI requests are not counted. The app does not sell in-app subscriptions or process payments.',
   },
   {
     heading: 'Availability',
-    body: 'We aim to keep Study Flow available, but the app, Leo, ads, sign-in, and Play billing can be interrupted by network issues, store outages, provider limits, or maintenance. Features may change as the product develops.',
+    body: 'We aim to keep Study Flow available, but the app, Leo, ads, and sign-in can be interrupted by network issues, store outages, provider limits, or maintenance. Features may change as the product develops.',
   },
   {
     heading: 'Suspension and termination',
@@ -129,7 +125,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
 export const SUPPORT_SECTIONS: LegalSection[] = [
   {
     heading: 'How to reach us',
-    body: `Email ${BRAND.supportEmail} and we will reply from that inbox. Include the email address on your Study Flow account so we can find it. Mention whether the question is about sign-in, Pro, ads, Leo, or deleting data.`,
+    body: `Email ${BRAND.supportEmail} and we will reply from that inbox. Include the email address on your Study Flow account so we can find it. Mention whether the question is about sign-in, ads, Leo, or deleting data.`,
   },
   {
     heading: 'What we will never ask for',

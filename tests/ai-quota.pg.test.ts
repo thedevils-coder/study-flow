@@ -51,6 +51,9 @@ describe('PostgreSQL AI quota reservation RPC', () => {
     await execFileAsync('psql', ['-d', database, '-v', 'ON_ERROR_STOP=1', '-f', path.resolve(__dirname, '../supabase/migrations/202611120003_ai_generation_reservations.sql')], {
       timeout: 20000,
     });
+    await execFileAsync('psql', ['-d', database, '-v', 'ON_ERROR_STOP=1', '-f', path.resolve(__dirname, '../supabase/migrations/202612100001_free_app_ai_quota.sql')], {
+      timeout: 20000,
+    });
   });
 
   afterAll(async () => {
@@ -73,6 +76,22 @@ describe('PostgreSQL AI quota reservation RPC', () => {
     expect(parsed.filter((row) => !row.allowed)).toHaveLength(10);
     const active = await psql(database, `select count(*) from private.ai_generation_reservations where user_id = '${USER}'`);
     expect(Number(active)).toBe(20);
+  });
+
+  it('ignores p_plan=pro and still caps at 20', async (ctx) => {
+    if (skipReason) {
+      ctx.skip();
+      return;
+    }
+    await psql(database, `delete from private.ai_generation_reservations; delete from public.ai_generations;`);
+    const calls = Array.from({ length: 25 }, () =>
+      psql(database, `select public.reserve_ai_generation_slot('${USER}', 'pro')::text`),
+    );
+    const rows = await Promise.all(calls);
+    const parsed = rows.map((row) => JSON.parse(row) as { allowed: boolean; limit?: number });
+    expect(parsed.filter((row) => row.allowed)).toHaveLength(20);
+    expect(parsed.filter((row) => !row.allowed)).toHaveLength(5);
+    expect(parsed[0]?.limit ?? 20).toBe(20);
   });
 
   it('releases failed holds and ignores expired reservations', async (ctx) => {

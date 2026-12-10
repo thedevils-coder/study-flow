@@ -1,7 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { aiLimitReachedMessage, dailyAiLimitForPlan, PRO_ONLY_AI_KINDS } from '../_shared/plans.ts';
-import { isProEligible } from '../_shared/play-subscription.ts';
+import { aiLimitReachedMessage, dailyAiLimitForPlan } from '../_shared/plans.ts';
 
 import { buildStudyPdf } from './pdf.ts';
 import {
@@ -27,7 +26,6 @@ const cors = {
 
 const kinds = ['notes', 'summary', 'flashcards', 'quiz', 'explain', 'leo', 'schedule', 'other'] as const;
 type Kind = (typeof kinds)[number];
-const PRO_KINDS = PRO_ONLY_AI_KINDS;
 
 type DetailLevel = 'short' | 'balanced' | 'detailed';
 type AiMode =
@@ -270,14 +268,7 @@ Deno.serve(async (request) => {
         .limit(50)
     : Promise.resolve({ data: [] as Array<{ user_id?: string | null }>, error: null });
 
-  const [{ data: existingRows, error: existingError }, { data: subscription, error: subscriptionError }] = await Promise.all([
-    conversationCheck,
-    admin
-      .from('subscriptions')
-      .select('state, entitlement_id, entitlement_ids, product_id, expires_at')
-      .eq('user_id', userId)
-      .maybeSingle(),
-  ]);
+  const { data: existingRows, error: existingError } = await conversationCheck;
 
   if (requestedConversationId) {
     if (existingError) {
@@ -296,21 +287,9 @@ Deno.serve(async (request) => {
       }
     }
   }
-  if (subscriptionError && /schema cache|does not exist|PGRST205|42P01/i.test(subscriptionError.message)) {
-    return fail(503, 'The subscriptions table is missing. Apply supabase/migrations/202609160002_align_existing_project.sql.', 'missing_relation');
-  }
 
-  const isPro = isProEligible({
-    productId: subscription?.product_id,
-    state: subscription?.state,
-    expiresAt: subscription?.expires_at,
-  });
-  const tier = isPro ? 'pro' : 'basic';
-  if (PRO_KINDS.has(kind) && tier !== 'pro') {
-    return fail(402, 'This tool is included with Study Flow Pro.', 'payment_required');
-  }
-
-  const limit = dailyAiLimitForPlan(tier);
+  const tier = 'basic';
+  const limit = dailyAiLimitForPlan();
   const quota = await takeQuotaSlot(admin, userId, tier, limit);
   if (quota.kind === 'error') {
     return fail(quota.status, quota.error, quota.code);

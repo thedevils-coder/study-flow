@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BASIC_DAILY_AI_LIMIT,
-  PRO_DAILY_AI_LIMIT,
+  DAILY_AI_LIMIT,
   RESERVATION_LEASE_MS,
   countQuotaUsage,
   createLockedQuotaStore,
@@ -40,15 +40,25 @@ describe('atomic AI quota reservations', () => {
     });
   });
 
-  it('enforces the Pro daily limit of 80 successful generations', () => {
+  it('gives former Pro accounts the same 20 successful generations, not 80', () => {
     const store = emptyStore();
-    for (let i = 0; i < PRO_DAILY_AI_LIMIT; i += 1) {
+    for (let i = 0; i < DAILY_AI_LIMIT; i += 1) {
       const reserved = reserveQuotaSlot(store, { userId: 'pro', plan: 'pro', now, id: `r${i}` });
       expect(reserved.allowed).toBe(true);
       storeSuccessfulGeneration(store, { id: `g${i}`, userId: 'pro', now, reservationId: `r${i}` });
     }
     expect(reserveQuotaSlot(store, { userId: 'pro', plan: 'pro', now, id: 'blocked' }).allowed).toBe(false);
-    expect(countQuotaUsage(store, 'pro', now)).toMatchObject({ success: 80, reserved: 0, used: 80 });
+    expect(countQuotaUsage(store, 'pro', now)).toMatchObject({ success: 20, reserved: 0, used: 20 });
+  });
+
+  it('resets at the next UTC calendar day and ignores local storage', () => {
+    const store = emptyStore();
+    for (let i = 0; i < DAILY_AI_LIMIT; i += 1) {
+      storeSuccessfulGeneration(store, { id: `g${i}`, userId: 'basic', now });
+    }
+    expect(reserveQuotaSlot(store, { userId: 'basic', now, id: 'same-day' }).allowed).toBe(false);
+    const nextDay = Date.UTC(2026, 10, 13, 0, 0, 1);
+    expect(reserveQuotaSlot(store, { userId: 'basic', now: nextDay, id: 'next-day' }).allowed).toBe(true);
   });
 
   it('does not let concurrent reservations exceed the plan limit', async () => {

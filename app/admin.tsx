@@ -45,7 +45,7 @@ export default function Admin() {
             <Text style={[styles.value, { color: colors.text }]}>{stats.users}</Text>
           </Card>
           <Card>
-            <Text style={[styles.label, { color: colors.secondaryText }]}>Active subscriptions</Text>
+            <Text style={[styles.label, { color: colors.secondaryText }]}>Stored billing rows</Text>
             <Text style={[styles.value, { color: colors.text }]}>{stats.activeSubscriptions}</Text>
           </Card>
           <Card>

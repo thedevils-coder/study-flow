@@ -6,7 +6,6 @@ import { ListRow } from '@/components/ListRow';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { Screen, TAB_SCREEN_EDGES } from '@/components/Screen';
 import { BRAND } from '@/constants/brand';
-import { displayPlanLabel } from '@/lib/entitlements';
 import { supportMailto } from '@/lib/support';
 import { useAuth } from '@/providers/auth-provider';
 import { useStudy } from '@/providers/study-provider';
@@ -14,7 +13,7 @@ import { useTheme } from '@/providers/theme-provider';
 import { inviteFriends } from '@/services/sharing';
 
 export default function Profile() {
-  const { session, signOut, tier } = useAuth();
+  const { session, signOut } = useAuth();
   const { progress } = useStudy();
   const { colors } = useTheme();
 
@@ -45,12 +44,6 @@ export default function Profile() {
           <ListRow icon="bar-chart-outline" label="Progress" onPress={() => router.push('/(tabs)/progress')} />
           <ListRow icon="sparkles-outline" label="AI Meter" onPress={() => router.push('/ai-meter')} />
           <ListRow icon="chatbubble-ellipses-outline" label="Leo" onPress={() => router.push('/leo')} />
-          <ListRow
-            icon="card-outline"
-            label="Subscription"
-            value={displayPlanLabel(tier)}
-            onPress={() => router.push('/subscription')}
-          />
           <ListRow icon="people-outline" label="Invite friends" onPress={() => void inviteFriends()} />
           <ListRow icon="lock-closed-outline" label="Privacy Policy" onPress={() => router.push({ pathname: '/legal', params: { doc: 'privacy' } })} />
           <ListRow icon="document-text-outline" label="Terms & Conditions" onPress={() => router.push({ pathname: '/legal', params: { doc: 'terms' } })} />

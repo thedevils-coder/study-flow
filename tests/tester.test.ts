@@ -61,7 +61,7 @@ describe('tester account gating', () => {
       now,
       true,
     );
-    expect(paid.plan).toBe('pro');
+    expect(paid.plan).toBe('trial');
   });
 });
 

@@ -30,19 +30,23 @@ const docs: Record<
     sections: TERMS_SECTIONS,
   },
   subscription: {
-    title: 'Subscription terms',
+    title: 'Ads and AI usage',
     sections: [
       {
-        heading: 'Plans',
-        body: 'Basic is free forever (₹0) with 20 AI generations per day, Leo, and ads. Pro is ₹299/month or ₹2,500/year with 80 AI generations per day and no ads. Prices shown here are display defaults; Google Play’s listing is authoritative.',
+        heading: 'Free app',
+        body: 'Study Flow is free. Every signed-in user can use Leo, AI Meter, Schedule Maker, Focus, Progress, and the other study tools. There are no in-app subscriptions to buy or restore.',
       },
       {
-        heading: 'Manage Pro',
-        body: 'Cancel, change, or restore Pro in Google Play. Restoring purchases uses the store account on this device.',
+        heading: 'Daily AI limit',
+        body: 'Each account has 20 successful AI generations per UTC calendar day. The remaining count is shown in the app. The limit resets at UTC midnight and is stored on the server, so reinstalling or signing out does not reset it.',
+      },
+      {
+        heading: 'Ads',
+        body: 'Banner and interstitial ads are shown to signed-in users through Google AdMob, subject to consent. Interstitial ads use a global 2-minute cooldown and are not shown during an active Focus session or while AI is generating.',
       },
       {
         heading: 'Support',
-        body: `Questions about billing: ${BRAND.supportEmail}. We never ask for card CVV, UPI PIN, or your Play password.`,
+        body: `Questions: ${BRAND.supportEmail}. We never ask for card CVV, UPI PIN, or your Play password.`,
       },
     ],
   },

@@ -9,13 +9,10 @@ import { LoadingState } from '@/components/LoadingState';
 import { Screen, TAB_SCREEN_EDGES } from '@/components/Screen';
 import { StatCard } from '@/components/StatCard';
 import { formatDuration } from '@/lib/dates';
-import { hasProAccess } from '@/lib/entitlements';
-import { useAuth } from '@/providers/auth-provider';
 import { useStudy } from '@/providers/study-provider';
 import { useTheme } from '@/providers/theme-provider';
 
 export default function Progress() {
-  const { tier } = useAuth();
   const { progress, goals, loading, error, refresh } = useStudy();
   const { colors } = useTheme();
   const max = Math.max(...progress.chart.map((item) => item.seconds), 1);
@@ -72,24 +69,14 @@ export default function Progress() {
         <StatCard label="Avg session" value={formatDuration(progress.averageSessionSeconds)} />
       </View>
 
-      {hasProAccess(tier) ? (
-        <Card>
-          <Text style={[styles.heading, { color: colors.text }]}>Insights</Text>
-          {progress.insights.map((insight) => (
-            <Text key={insight} style={[styles.insight, { color: colors.text }]}>
-              {insight}
-            </Text>
-          ))}
-        </Card>
-      ) : (
-        <Card>
-          <Text style={[styles.heading, { color: colors.text }]}>Advanced analytics</Text>
-          <Text style={{ color: colors.secondaryText, lineHeight: 20 }}>
-            Weekly comparison, average session length and deeper insights are included with Pro and the free trial.
+      <Card>
+        <Text style={[styles.heading, { color: colors.text }]}>Insights</Text>
+        {progress.insights.map((insight) => (
+          <Text key={insight} style={[styles.insight, { color: colors.text }]}>
+            {insight}
           </Text>
-          <Button label="Upgrade to Pro" onPress={() => router.push('/subscription')} style={{ marginTop: 12 }} />
-        </Card>
-      )}
+        ))}
+      </Card>
 
       <Text style={[styles.kicker, { color: colors.secondaryText }]}>Goals</Text>
       {goals.length === 0 ? (

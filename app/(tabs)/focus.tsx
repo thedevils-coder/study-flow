@@ -6,19 +6,18 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Screen, TAB_SCREEN_EDGES } from '@/components/Screen';
 import { formatClock } from '@/lib/dates';
-import { hasProAccess } from '@/lib/entitlements';
-import { useAuth } from '@/providers/auth-provider';
+import { useAdsPause } from '@/providers/ads-provider';
 import { useStudy } from '@/providers/study-provider';
 import { useTheme } from '@/providers/theme-provider';
 import { focusTimer } from '@/services/focus-timer';
 import { detectShieldSupport, shieldService } from '@/services/shield';
 
 export default function Focus() {
-  const { tier } = useAuth();
   const { settings } = useStudy();
   const { colors } = useTheme();
   const [state, setState] = useState(focusTimer.getState());
   const shield = detectShieldSupport();
+  useAdsPause('focus-session', state.running);
 
   useEffect(() => {
     if (settings?.focusMinutes) {
@@ -38,7 +37,7 @@ export default function Focus() {
   const percent = 1 - state.remainingSeconds / Math.max(state.durationSeconds, 1);
 
   return (
-    <Screen edges={TAB_SCREEN_EDGES}>
+    <Screen edges={TAB_SCREEN_EDGES} showBanner={!state.running}>
       <Text style={[styles.title, { color: colors.text }]}>Focus</Text>
       <Text style={[styles.sub, { color: colors.secondaryText }]}>Default session: 25 minutes. Reset does not save a session.</Text>
 
@@ -62,15 +61,7 @@ export default function Focus() {
             ? 'App blocking is available on this device.'
             : 'Study Flow cannot block other apps on this device. During a session we keep the screen awake and you can turn on Do Not Disturb yourself.'}
         </Text>
-        {hasProAccess(tier) ? (
-          <Text style={[styles.copy, { color: colors.success }]}>Keep-awake is on while a session is running.</Text>
-        ) : (
-          <Pressable onPress={() => router.push('/subscription')}>
-            <Text style={{ color: colors.accent, fontWeight: '800', marginTop: 8 }}>
-              Unlock Study Shield extras with Pro
-            </Text>
-          </Pressable>
-        )}
+        <Text style={[styles.copy, { color: colors.success }]}>Keep-awake is on while a session is running.</Text>
         {shield.systemDndHint ? (
           <Button
             label="How to reduce distractions"

@@ -1,5 +1,5 @@
 export const BASIC_DAILY_AI_LIMIT = 20;
-export const PRO_DAILY_AI_LIMIT = 80;
+export const DAILY_AI_LIMIT = 20;
 export const RESERVATION_LEASE_MS = 10 * 60 * 1000;
 
 export type QuotaPlan = 'basic' | 'pro';
@@ -28,8 +28,8 @@ export type ReserveResult =
   | { allowed: true; id: string; used: number; remaining: number; limit: number }
   | { allowed: false; id: null; used: number; remaining: 0; limit: number };
 
-export function dailyAiLimitForPlan(plan: QuotaPlan) {
-  return plan === 'pro' ? PRO_DAILY_AI_LIMIT : BASIC_DAILY_AI_LIMIT;
+export function dailyAiLimitForPlan(_plan?: QuotaPlan) {
+  return DAILY_AI_LIMIT;
 }
 
 export function quotaReservationUnavailable() {
@@ -67,10 +67,10 @@ export function countQuotaUsage(store: QuotaStore, userId: string, now: number) 
 
 export function reserveQuotaSlot(
   store: QuotaStore,
-  input: { userId: string; plan: QuotaPlan; now: number; id: string; leaseMs?: number },
+  input: { userId: string; plan?: QuotaPlan; now: number; id: string; leaseMs?: number },
 ): ReserveResult {
   expireReservations(store, input.now, input.userId);
-  const limit = dailyAiLimitForPlan(input.plan);
+  const limit = DAILY_AI_LIMIT;
   const usage = countQuotaUsage(store, input.userId, input.now);
   if (usage.used >= limit) {
     return { allowed: false, id: null, used: usage.used, remaining: 0, limit };
@@ -141,8 +141,8 @@ export function createLockedQuotaStore(store: QuotaStore = { generations: [], re
 
   return {
     store,
-    reserve(userId: string, plan: QuotaPlan, now: number, id: string) {
-      return withLock(userId, () => reserveQuotaSlot(store, { userId, plan, now, id }));
+    reserve(userId: string, _plan: QuotaPlan, now: number, id: string) {
+      return withLock(userId, () => reserveQuotaSlot(store, { userId, now, id }));
     },
     release(id: string, userId: string) {
       return releaseQuotaSlot(store, id, userId);

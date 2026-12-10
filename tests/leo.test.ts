@@ -149,12 +149,13 @@ describe('sources and usage', () => {
     expect(remainingAllowance(3, 20)).toBe(17);
   });
 
-  it('keeps subscription gating', () => {
+  it('keeps every AI tool on the shared 20/day quota', () => {
     expect(canUseKind('basic', 'notes')).toBe(true);
     expect(canUseKind('basic', 'leo')).toBe(true);
-    expect(canUseKind('basic', 'schedule')).toBe(false);
+    expect(canUseKind('basic', 'schedule')).toBe(true);
     expect(canUseKind('pro', 'leo')).toBe(true);
     expect(dailyAiLimit('basic')).toBe(20);
+    expect(dailyAiLimit('pro')).toBe(20);
   });
 
   it('surfaces structured Edge Function errors including 404 and provider failure', async () => {
